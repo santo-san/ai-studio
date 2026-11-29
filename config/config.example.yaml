@@ -1,0 +1,62 @@
+# Salin ke config/config.yaml lalu sesuaikan. Rahasia (API key) TIDAK di sini, tapi di .env.
+
+channel:
+  niche: "Fakta Singkat"
+  language: "id"
+  audience: "Penonton Indonesia 15-35 tahun yang suka hal unik, scroll cepat, bahasa santai"
+  categories: ["sains", "hewan", "tubuh manusia", "sejarah", "teknologi"]
+
+video:
+  width: 1080
+  height: 1920
+  fps: 30
+  min_seconds: 25
+  max_seconds: 58          # Shorts maks 60 dtk, beri ruang aman
+  outro_seconds: 1.2       # jeda setelah narasi selesai (CTA tetap tampil)
+  target_words: [85, 125]  # rentang jumlah kata narasi
+
+paths:
+  data_dir: "data"
+  assets_dir: "assets"
+
+llm:
+  # Per tugas: provider + model. Router & fallback lengkap datang di milestone 3.
+  tasks:
+    idea:   {provider: anthropic, model: claude-opus-5-5, effort: medium}
+    script: {provider: anthropic, model: claude-opus-5-5, effort: high}
+  # Harga USD per 1 juta token, dipakai untuk mencatat biaya.
+  pricing:
+    claude-opus-5-5: {input: 4.0, output: 20.0}
+    fake: {input: 0.0, output: 0.0}
+
+tts:
+  provider: edge            # edge (gratis) | fake (untuk test)
+  voice: "id-ID-ArdiNeural" # alternatif: id-ID-GadisNeural
+  rate: "+8%"
+  fast_rate: "+18%"         # dipakai otomatis jika narasi terlalu panjang
+  scene_gap_seconds: 0.12
+
+visual:
+  mode: pexels              # pexels | clay (M4) | hybrid (M4)
+  provider: pexels          # pexels | placeholder
+  fallback_provider: placeholder
+  shot_seconds: 3.0         # ganti visual tiap ~2-4 dtk
+  stop_motion: true         # efek 12 fps + jitter halus
+  stop_motion_fps: 12
+  jitter_px: 3
+
+music:
+  enabled: true
+  dir: "assets/music"       # taruh mp3 bebas royalti di sini; kosong = tanpa musik
+  volume_db: -18
+  duck: true
+
+render:
+  preset: "veryfast"
+  crf: 20
+  audio_bitrate: "160k"
+  loudness_lufs: -14
+  workers: 2
+
+budget:
+  daily_usd: 2.0

@@ -1,0 +1,14 @@
+services:
+  studio:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    env_file: .env
+    volumes:
+      - ./data:/app/data                 # hasil video, cache, database
+      - ./config:/app/config             # edit config tanpa rebuild
+      - ./assets/music:/app/assets/music # musik bebas royalti milikmu
+      - ./assets/brand:/app/assets/brand # logo
+    # Milestone 1: sekali jalan. Milestone 5 mengganti ini dengan service scheduler + dashboard.
+    command: ["run", "--once", "--json-logs"]
+    restart: "no"

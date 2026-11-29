@@ -1,0 +1,111 @@
+# AI Studio
+
+Pipeline otomatis yang membuat video pendek vertikal (YouTube Shorts & Instagram Reels) dari ide sampai MP4 siap upload: ide → naskah → suara → subtitle → visual → render → QC.
+
+Status: **Milestone 1** — satu perintah menghasilkan satu video lengkap secara lokal, memakai layanan gratis (edge-tts + Pexels + FFmpeg) dan satu LLM (Claude Opus 5.5). Rencana lengkap ada di [PLAN.md](PLAN.md).
+
+```bash
+python -m studio run --once
+# -> data/jobs/<job_id>/render/final.mp4 dan cover.jpg
+```
+
+---
+
+## 1. Setup VPS dari nol (Ubuntu 24.04)
+
+### Opsi A — Docker (disarankan)
+
+```bash
+# 1. Pasang Docker
+sudo apt update && sudo apt install -y ca-certificates curl git
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER && newgrp docker
+
+# 2. Ambil kode
+git clone https://github.com/santo-san/ai-studio.git
+cd ai-studio
+
+# 3. Isi rahasia & config
+cp .env.example .env && nano .env            # isi ANTHROPIC_API_KEY dan PEXELS_API_KEY
+cp config/config.example.yaml config/config.yaml   # opsional, untuk diubah
+
+# 4. Bangun image & buat satu video
+docker compose build
+docker compose run --rm studio run --once
+ls data/jobs/*/render/
+```
+
+### Opsi B — Tanpa Docker
+
+```bash
+sudo apt update && sudo apt install -y ffmpeg git
+curl -LsSf https://astral.sh/uv/install.sh | sh && source ~/.bashrc
+git clone https://github.com/santo-san/ai-studio.git && cd ai-studio
+uv sync
+cp .env.example .env && nano .env
+uv run python -m studio run --once
+```
+
+Spesifikasi yang diuji: 4 vCPU, 8 GB RAM, tanpa GPU. Render satu video 45 detik butuh sekitar 1–2 menit.
+
+---
+
+## 2. Cara mendapatkan API key
+
+| Key | Wajib? | Cara mendapatkan |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | Ya (M1) | Daftar di [console.anthropic.com](https://console.anthropic.com), isi saldo di **Billing**, lalu **API Keys → Create Key**. Catatan: langganan Claude Max/Pro **tidak** berlaku untuk API; API ditagih per token terpisah. Pasang batas belanja bulanan di Console. |
+| `PEXELS_API_KEY` | Ya (M1) | Daftar gratis di [pexels.com/api](https://www.pexels.com/api/), klik **Your API Key**. Batas default 200 request/jam. |
+| `GEMINI_API_KEY` | Nanti (M3/M4) | [aistudio.google.com](https://aistudio.google.com) → **Get API key**. |
+| `ELEVENLABS_API_KEY` | Opsional | [elevenlabs.io](https://elevenlabs.io) → Profile → API Keys. |
+| `TELEGRAM_BOT_TOKEN` | Nanti (M5) | Chat dengan [@BotFather](https://t.me/BotFather) → `/newbot`. |
+
+Tanpa `PEXELS_API_KEY`, pipeline tetap jalan memakai visual gradien warna brand (placeholder) dan memberi peringatan di log.
+
+---
+
+## 3. Menjalankan
+
+```bash
+python -m studio run --once                        # ide otomatis
+python -m studio run --once --topic "Kenapa langit biru"
+python -m studio jobs                              # daftar job & tahap yang selesai
+python -m studio run --once --job 20261130-080000  # lanjutkan job yang gagal di tengah
+python -m studio run --once --job <id> --force subtitle   # ulang subtitle dan tahap sesudahnya
+python -m studio stage render --job <id>           # ulang satu tahap saja
+```
+
+Tiap video punya folder sendiri:
+
+```
+data/jobs/<job_id>/
+  idea.json  script.json
+  audio/narration.wav  audio/voice.json   # timestamp per kata
+  subs/subtitles.ass
+  visuals/plan.json                       # shot, sumber, kredit
+  render/final.mp4  render/cover.jpg
+  qc.json
+```
+
+Biaya tiap panggilan API dicatat di `data/studio.db` (tabel `costs`). Run berhenti otomatis jika melewati `budget.daily_usd`.
+
+### Mengubah tampilan
+
+- `config/brand.yaml`: nama channel, warna, font, ukuran subtitle, safe zone, teks CTA, watermark. Taruh logo PNG transparan di `assets/brand/logo.png` untuk mengganti watermark teks.
+- `config/prompts/*.md`: gaya bahasa dan aturan naskah. Bisa diedit tanpa menyentuh kode.
+- `assets/music/`: taruh mp3 bebas royalti; satu dipilih per video dan volumenya otomatis turun saat narasi.
+
+### Test
+
+```bash
+uv run pytest            # semua API di-mock; test render nyata butuh ffmpeg
+uv run pytest -m "not ffmpeg"   # lewati test render
+```
+
+---
+
+## 4. Roadmap
+
+M1 video lokal ✓ · M2 review kualitas & template · M3 multi-AI router · M4 gaya clay · M5 scheduler, antrian, Telegram · M6 dashboard kantor virtual · M7 upload YouTube/Instagram. Detail di [PLAN.md](PLAN.md).
+
+Atribusi aset: [ATTRIBUTION.md](ATTRIBUTION.md).
