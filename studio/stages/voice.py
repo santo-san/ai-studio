@@ -6,6 +6,7 @@ import wave
 from pathlib import Path
 
 from ..context import Context
+from ..errors import NonRetryable
 from ..jobs import Job
 from ..models import SceneTiming, Script, VoiceResult, WordTiming
 from ..providers import factory
@@ -44,8 +45,22 @@ def concat_wavs(parts: list[Path], out: Path, gap: float) -> list[tuple[float, f
 
 
 def synthesize(ctx: Context, job: Job, script: Script, rate: str) -> VoiceResult:
+    chain = ctx.settings.tts.chain()
+    for i, provider in enumerate(chain):
+        try:
+            return _synthesize(ctx, job, script, rate, provider)
+        except Exception as e:
+            if i == len(chain) - 1:
+                raise
+            # semua adegan diulang dengan provider cadangan agar format & suara seragam
+            ctx.log.warning("tts_fallback", provider=provider, fallback=chain[i + 1], error=str(e))
+    raise RuntimeError("tidak ada provider TTS")
+
+
+def _synthesize(ctx: Context, job: Job, script: Script, rate: str, provider: str) -> VoiceResult:
     s = ctx.settings
-    tts = factory.tts(s.tts.provider)
+    tts = factory.tts(provider, s)
+    chars = 0
     parts: list[Path] = []
     per_scene_words: list[list[WordTiming]] = []
     source = "tts"
@@ -53,6 +68,7 @@ def synthesize(ctx: Context, job: Job, script: Script, rate: str) -> VoiceResult
         ctx.progress(100 * i / len(script.scenes), f"Merekam adegan {i + 1}/{len(script.scenes)}")
         wav = job.path(f"audio/parts/scene_{i:02d}.wav")
         words = tts.synthesize(scene.narration, wav, voice=s.tts.voice, rate=rate)
+        chars += len(scene.narration)
         if not words:
             dur = wav_duration(wav)
             if s.tts.whisper and align.whisper_available():
@@ -65,6 +81,10 @@ def synthesize(ctx: Context, job: Job, script: Script, rate: str) -> VoiceResult
         parts.append(wav)
         per_scene_words.append(words)
 
+    paid = getattr(s.tts, provider, None)
+    if paid is not None and hasattr(paid, "usd_per_1k_chars"):
+        ctx.record_cost(provider=provider, model=getattr(paid, "model", provider), units=chars,
+                        usd=chars / 1000 * paid.usd_per_1k_chars)
     spans = concat_wavs(parts, job.path("audio/narration.wav"), s.tts.scene_gap_seconds)
     all_words: list[WordTiming] = []
     scenes: list[SceneTiming] = []
@@ -73,7 +93,7 @@ def synthesize(ctx: Context, job: Job, script: Script, rate: str) -> VoiceResult
         for w in words:
             all_words.append(WordTiming(text=w.text, start=round(start + w.start, 3),
                                         end=round(min(start + w.end, end), 3), scene=i))
-    return VoiceResult(provider=s.tts.provider, voice=s.tts.voice, rate=rate, duration=spans[-1][1],
+    return VoiceResult(provider=provider, voice=s.tts.voice, rate=rate, duration=spans[-1][1],
                        scenes=scenes, words=all_words, timing_source=source)
 
 
@@ -86,7 +106,7 @@ def run(ctx: Context, job: Job) -> VoiceResult:
         ctx.log.warning("narration_too_long", duration=result.duration, limit=limit, retry_rate=s.tts.fast_rate)
         result = synthesize(ctx, job, script, s.tts.fast_rate)
     if result.duration > limit:
-        raise RuntimeError(f"Narasi {result.duration:.1f} dtk melebihi batas {limit:.1f} dtk; perpendek naskah")
+        raise NonRetryable(f"Narasi {result.duration:.1f} dtk melebihi batas {limit:.1f} dtk; perpendek naskah")
     job.write_model(OUTPUT, result)
     ctx.emit("artifact", kind="audio", preview=f"{result.duration:.1f} dtk")
     return result

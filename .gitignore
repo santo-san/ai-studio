@@ -7,3 +7,4 @@ data/
 !data/.gitkeep
 config/config.yaml
 *.egg-info/
+outbox/

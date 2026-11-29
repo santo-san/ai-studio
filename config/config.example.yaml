@@ -4,6 +4,7 @@ channel:
   niche: "Fakta Singkat"
   language: "id"
   audience: "Penonton Indonesia 15-35 tahun yang suka hal unik, scroll cepat, bahasa santai"
+  narration_style: "energik seperti YouTuber hiburan: kalimat pendek dan cepat, banyak penekanan, reaksi spontan (\"Gila!\", \"Serius?\"), angka dan kata kunci diucapkan dramatis"
   categories: ["sains", "hewan", "tubuh manusia", "sejarah", "teknologi"]
 
 video:
@@ -68,7 +69,25 @@ sfx:
   max_pops: 6
 
 tts:
-  provider: edge            # edge (gratis) | fake (untuk test)
+  # Suara narasi:
+  #   elevenlabs = paling ekspresif, gaya narator YouTube heboh (berbayar, ELEVENLABS_API_KEY)
+  #   gemini     = bisa diarahkan gayanya lewat kalimat, murah (GEMINI_API_KEY)
+  #   edge       = gratis, natural tapi datar | espeak = offline, kaku | fake = untuk test
+  provider: edge
+  fallback: [espeak]        # dicoba berurutan jika provider utama gagal, mis. [edge, espeak]
+  elevenlabs:
+    voice_id: "pNInz6obpgDQGcFmaJgB"   # ganti: Voice Library -> filter Indonesian -> cari "energetic narrator"
+    model: eleven_multilingual_v2
+    stability: 0.3          # rendah = intonasi lebih naik-turun
+    similarity_boost: 0.8
+    style: 0.6              # tinggi = lebih dramatis/heboh
+    speed: 1.1              # 0.7 - 1.2
+    usd_per_1k_chars: 0.17
+  gemini:
+    model: gemini-2.5-flash-preview-tts
+    voice: Puck             # Puck (ceria) | Fenrir (bersemangat) | Charon (dalam)
+    style: null             # kosong = gaya narator YouTube heboh bawaan; bisa ditulis sendiri
+    usd_per_1k_chars: 0.01
   voice: "id-ID-ArdiNeural" # alternatif: id-ID-GadisNeural
   rate: "+8%"
   fast_rate: "+18%"         # dipakai otomatis jika narasi terlalu panjang
@@ -77,7 +96,14 @@ tts:
   whisper_model: "small"
 
 visual:
-  mode: pexels              # pexels | clay (M4) | hybrid (M4)
+  mode: pexels              # pexels | clay (semua adegan gambar clay) | hybrid (hook & penutup clay, sisanya Pexels)
+  clay:
+    model: "imagen-4.0-fast-generate-001"   # atau model gambar Gemini yang menerima gambar referensi
+    usd_per_image: 0.02                     # perkiraan; cek harga terbaru
+    max_images_per_video: 6                 # 1 gambar dipakai untuk 2-3 shot dengan crop berbeda
+    monthly_budget_idr: 200000              # batas keras; jika habis otomatis kembali ke Pexels
+    idr_per_usd: 16500
+    mascot_reference: "assets/brand/mascot.png"   # opsional, untuk model Gemini image
   provider: pexels          # pexels | placeholder
   fallback_provider: placeholder
   shot_seconds: 3.0         # ganti visual tiap ~2-4 dtk
@@ -94,9 +120,43 @@ music:
 render:
   preset: "veryfast"
   crf: 20
+  voice_fx: "highpass=f=80,acompressor=threshold=-20dB:ratio=3.5:attack=5:release=80:makeup=2,equalizer=f=3200:t=q:w=1.2:g=3"   # suara padat & lantang ala dubbing YouTube; kosongkan untuk mematikan
+  max_bitrate: "6M"         # video 58 dtk ~45 MB: muat di Telegram (50 MB) dan cepat diunggah
+  buffer_size: "12M"
   audio_bitrate: "160k"
   loudness_lufs: -14
   workers: 2
 
 budget:
   daily_usd: 2.0
+
+schedule:
+  enabled: true
+  timezone: "Asia/Jakarta"
+  times: ["07:00", "17:00"]   # jam mulai membuat video (1-2 per hari)
+  max_per_day: 2
+  daily_report: "21:00"       # ringkasan biaya ke Telegram
+  cleanup: "03:30"            # hapus aset lama
+
+queue:
+  max_attempts: 3             # percobaan untuk error sementara (jaringan, rate limit)
+  backoff_minutes: 5          # 5, 10, 20 menit
+  poll_seconds: 20
+
+retention:
+  job_days: 14
+  cache_days: 30
+  keep_final_days: 60
+
+publish:
+  mode: draft                 # draft: masuk outbox/ + approve di Telegram/dashboard, lalu upload. auto: upload tanpa approval
+  outbox_dir: "outbox"
+  youtube: false              # true: upload ke YouTube setelah approve (butuh YOUTUBE_* di .env)
+  instagram: false            # true: upload Reels ke Instagram setelah approve (butuh INSTAGRAM_* di .env)
+  youtube_privacy: public     # public | unlisted | private
+  youtube_category: "27"      # 27 = Education
+  instagram_share_to_feed: true
+  graph_version: "v23.0"
+  instagram_api_host: graph.facebook.com   # graph.instagram.com jika token dari "Instagram Login"
+  ai_disclosure: "Konten ini dibuat dengan bantuan AI."
+  stats_refresh: "06:00"      # jam mengambil views untuk belajar hook terbaik

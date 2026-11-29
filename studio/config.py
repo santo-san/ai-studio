@@ -17,6 +17,8 @@ class ChannelCfg(BaseModel):
     niche: str = "Fakta Singkat"
     language: str = "id"
     audience: str = ""
+    narration_style: str = ("energik seperti YouTuber hiburan: kalimat pendek dan cepat, banyak penekanan, "
+                            "reaksi spontan (\"Gila!\", \"Serius?\"), angka dan kata kunci diucapkan dramatis")
     categories: list[str] = Field(default_factory=lambda: ["sains"])
 
 
@@ -91,8 +93,36 @@ class SFXCfg(BaseModel):
     max_pops: int = 6
 
 
+class ElevenLabsCfg(BaseModel):
+    voice_id: str = "pNInz6obpgDQGcFmaJgB"   # ganti dengan suara Indonesia dari Voice Library
+    model: str = "eleven_multilingual_v2"
+    stability: float = 0.3          # rendah = lebih ekspresif/naik-turun
+    similarity_boost: float = 0.8
+    style: float = 0.6              # tinggi = lebih dramatis
+    speed: float = 1.1              # 0.7 - 1.2
+    usd_per_1k_chars: float = 0.17  # paket Starter $5 / 30k karakter (perkiraan untuk laporan biaya)
+
+
+class GeminiTTSCfg(BaseModel):
+    model: str = "gemini-2.5-flash-preview-tts"
+    voice: str = "Puck"             # Puck (ceria), Fenrir (bersemangat), Charon (dalam/serius)
+    style: str | None = None        # arahan gaya; kosong = gaya narator YouTube heboh bawaan
+    usd_per_1k_chars: float = 0.01  # perkiraan
+
+
 class TTSCfg(BaseModel):
     provider: str = "edge"
+    fallback: str | list[str] | None = None   # mis. ["edge", "espeak"]: dicoba berurutan jika provider utama gagal
+    elevenlabs: ElevenLabsCfg = Field(default_factory=ElevenLabsCfg)
+    gemini: GeminiTTSCfg = Field(default_factory=GeminiTTSCfg)
+
+    def chain(self) -> list[str]:
+        fb = [self.fallback] if isinstance(self.fallback, str) else list(self.fallback or [])
+        out: list[str] = []
+        for name in [self.provider, *fb]:
+            if name and name not in out:
+                out.append(name)
+        return out
     voice: str = "id-ID-ArdiNeural"
     rate: str = "+8%"
     fast_rate: str = "+18%"
@@ -101,8 +131,22 @@ class TTSCfg(BaseModel):
     whisper_model: str = "small"
 
 
+class ClayCfg(BaseModel):
+    model: str = "imagen-4.0-fast-generate-001"
+    usd_per_image: float = 0.02
+    max_images_per_video: int = 6
+    monthly_budget_idr: float = 200_000
+    idr_per_usd: float = 16_500
+    mascot_reference: str | None = "assets/brand/mascot.png"
+
+    @property
+    def monthly_budget_usd(self) -> float:
+        return self.monthly_budget_idr / self.idr_per_usd
+
+
 class VisualCfg(BaseModel):
     mode: Literal["pexels", "clay", "hybrid"] = "pexels"
+    clay: ClayCfg = Field(default_factory=ClayCfg)
     provider: str = "pexels"
     fallback_provider: str | None = "placeholder"
     shot_seconds: float = 3.0
@@ -121,9 +165,53 @@ class MusicCfg(BaseModel):
 class RenderCfg(BaseModel):
     preset: str = "veryfast"
     crf: int = 20
+    # suara "dubbing YouTube": buang dengung rendah, kompresi agar padat & lantang, tambah kejelasan 3 kHz
+    voice_fx: str = ("highpass=f=80,acompressor=threshold=-20dB:ratio=3.5:attack=5:release=80:makeup=2,"
+                     "equalizer=f=3200:t=q:w=1.2:g=3")
+    max_bitrate: str = "6M"     # batas bitrate: 58 dtk ~ 45 MB (muat di Telegram 50 MB, upload lebih cepat)
+    buffer_size: str = "12M"
     audio_bitrate: str = "160k"
     loudness_lufs: float = -14
     workers: int = 2
+
+
+class ScheduleCfg(BaseModel):
+    enabled: bool = True
+    timezone: str = "Asia/Jakarta"
+    times: list[str] = Field(default_factory=lambda: ["07:00", "17:00"])   # jam membuat video
+    max_per_day: int = 2
+    daily_report: str = "21:00"
+    cleanup: str = "03:30"
+
+
+class QueueCfg(BaseModel):
+    max_attempts: int = 3
+    backoff_minutes: float = 5
+    poll_seconds: int = 20
+
+
+class RetentionCfg(BaseModel):
+    job_days: int = 14        # folder job lama dihapus (kecuali yang menunggu approval)
+    cache_days: int = 30      # cache stok/gambar
+    keep_final_days: int = 60 # final.mp4 & cover di outbox
+
+
+class PublishCfg(BaseModel):
+    mode: Literal["draft", "auto"] = "draft"   # draft: tunggu approve; auto: upload tanpa approval
+    outbox_dir: str = "outbox"
+    youtube: bool = False
+    instagram: bool = False
+    youtube_privacy: Literal["public", "unlisted", "private"] = "public"
+    youtube_category: str = "27"               # 27 = Education
+    instagram_share_to_feed: bool = True
+    graph_version: str = "v23.0"               # versi Instagram Graph API
+    instagram_api_host: str = "graph.facebook.com"   # atau graph.instagram.com (token Instagram Login)
+    ai_disclosure: str = "Konten ini dibuat dengan bantuan AI."
+    stats_refresh: str = "06:00"               # ambil jumlah views tiap hari
+
+    @property
+    def enabled(self) -> bool:
+        return self.youtube or self.instagram
 
 
 class BudgetCfg(BaseModel):
@@ -220,6 +308,10 @@ class Settings(BaseModel):
     render: RenderCfg = Field(default_factory=RenderCfg)
     budget: BudgetCfg = Field(default_factory=BudgetCfg)
     review: ReviewCfg = Field(default_factory=ReviewCfg)
+    schedule: ScheduleCfg = Field(default_factory=ScheduleCfg)
+    queue: QueueCfg = Field(default_factory=QueueCfg)
+    retention: RetentionCfg = Field(default_factory=RetentionCfg)
+    publish: PublishCfg = Field(default_factory=PublishCfg)
     sfx: SFXCfg = Field(default_factory=SFXCfg)
     brand: Brand
     root: Path = ROOT
@@ -236,6 +328,10 @@ class Settings(BaseModel):
     @property
     def jobs_dir(self) -> Path:
         return self.data_dir / "jobs"
+
+    @property
+    def outbox_dir(self) -> Path:
+        return self.path(self.publish.outbox_dir)
 
     @property
     def cache_dir(self) -> Path:
@@ -281,4 +377,6 @@ def secret(name: str) -> str | None:
 
 
 SECRET_ENV_KEYS = ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "PEXELS_API_KEY", "PIXABAY_API_KEY",
-                   "ELEVENLABS_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "TELEGRAM_BOT_TOKEN")
+                   "ELEVENLABS_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "TELEGRAM_BOT_TOKEN",
+                   "DASHBOARD_PASSWORD", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN",
+                   "INSTAGRAM_ACCESS_TOKEN")
