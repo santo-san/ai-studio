@@ -17,15 +17,16 @@ Uji end-to-end tanpa internet/API key: salin `config/config.example.yaml`, ganti
 
 ## Arsitektur
 
-- `studio/pipeline.py` — daftar `STAGES` berurutan. Tiap tahap: modul di `studio/stages/` dengan `NAME`, `OUTPUT` (file penanda selesai, relatif ke folder job), dan `run(ctx, job, **kw)`. Tahap yang `OUTPUT`-nya sudah ada dilewati; `--force X` mengulang X dan semua tahap sesudahnya.
+- `studio/pipeline.py` — daftar `STAGES` berurutan (idea, script, review, voice, subtitle, visual, render, qc). Tiap tahap: modul di `studio/stages/` dengan `NAME`, `OUTPUT` (file penanda selesai, relatif ke folder job), dan `run(ctx, job, **kw)`. Tahap yang `OUTPUT`-nya sudah ada dilewati; `--force X` mengulang X dan semua tahap sesudahnya.
 - Data antar tahap = model pydantic di `studio/models.py`, ditulis sebagai JSON di `data/jobs/<id>/` lewat `Job.write_model` (atomic).
 - `studio/context.py` — `Context`: settings, DB, logger, `emit()` event (`job_started`, `job_progress`, `job_done`, `job_failed`, `artifact`), `record_cost()`, `check_budget()`. Pipeline TIDAK boleh tahu soal dashboard/kantor virtual; dashboard hanya membaca tabel `events`.
-- `studio/db.py` — SQLite (`events`, `costs`, `topics`). Skema `CREATE IF NOT EXISTS`.
+- `studio/db.py` — SQLite (`events`, `costs`, `topics`, `hooks`). Skema `CREATE IF NOT EXISTS`.
 - Provider di belakang interface (Protocol):
-  - LLM: `providers/llm/` — `generate_json(system, prompt, schema, model, effort) -> LLMResult`. Selalu lewat `router.generate(ctx, task, ...)` agar biaya & anggaran tercatat. Model per tugas di `config.llm.tasks`.
+  - LLM: `providers/llm/` (anthropic, gemini, openai_compat, cli_agent, fake; provider custom didefinisikan di `config.llm.providers`) — `generate_json(system, prompt, schema, model, effort) -> LLMResult`. Selalu lewat `router.generate(ctx, task, ...)`: mencoba provider utama lalu `fallback` dari config, menunggu saat rate limit (`router.sleep`, di-patch di test), mencatat biaya, mengecek anggaran. Ringkasan biaya: `studio/costs.py`. Model per tugas di `config.llm.tasks`; reviewer sengaja beda model dari penulis.
   - TTS: `providers/tts/` — `synthesize(text, out_wav, voice, rate) -> list[WordTiming]` (kosong = pipeline mengestimasi).
   - Visual: `providers/visual/` — `fetch(query, count, min_duration, exclude, cache_dir) -> list[VisualAsset]`.
   - Buat provider lewat `providers/factory.py` / `router._provider`; test menyuntik mock dengan `factory.override(...)` / `router.register(...)`.
+- Template gaya: `studio/render/templates/*.yaml` dipilih dari `script.format` (shot_seconds, label, badge nomor listicle, grade, SFX).
 - Render: `studio/render/` — `effects.shot_filter` (crop 9:16, Ken Burns, stop motion 12 fps + jitter, grade), `subtitles.py` (ASS karaoke, hook, CTA, watermark, cover; semua posisi di dalam safe zone dari `brand.yaml`), `ffmpeg.py` (wrapper). Render = per shot → concat (`-c copy`) → final (subtitle + logo + narasi + musik dengan sidechain ducking + loudnorm -14 LUFS).
 
 ## Konvensi

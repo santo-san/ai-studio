@@ -1,8 +1,8 @@
 # AI Studio
 
-Pipeline otomatis yang membuat video pendek vertikal (YouTube Shorts & Instagram Reels) dari ide sampai MP4 siap upload: ide → naskah → suara → subtitle → visual → render → QC.
+Pipeline otomatis yang membuat video pendek vertikal (YouTube Shorts & Instagram Reels) dari ide sampai MP4 siap upload: ide → naskah → review → suara → subtitle → visual → render → QC.
 
-Status: **Milestone 1** — satu perintah menghasilkan satu video lengkap secara lokal, memakai layanan gratis (edge-tts + Pexels + FFmpeg) dan satu LLM (Claude Opus 5.5). Rencana lengkap ada di [PLAN.md](PLAN.md).
+Status: **Milestone 2** — satu perintah menghasilkan satu video lengkap secara lokal (edge-tts + Pexels + FFmpeg + Claude Opus 5.5), dengan review kualitas oleh LLM kedua (Gemini Flash, fallback Claude), revisi otomatis, 3 template gaya, dan sound effect. Rencana lengkap ada di [PLAN.md](PLAN.md).
 
 ```bash
 python -m studio run --once
@@ -56,7 +56,8 @@ Spesifikasi yang diuji: 4 vCPU, 8 GB RAM, tanpa GPU. Render satu video 45 detik 
 |---|---|---|
 | `ANTHROPIC_API_KEY` | Ya (M1) | Daftar di [console.anthropic.com](https://console.anthropic.com), isi saldo di **Billing**, lalu **API Keys → Create Key**. Catatan: langganan Claude Max/Pro **tidak** berlaku untuk API; API ditagih per token terpisah. Pasang batas belanja bulanan di Console. |
 | `PEXELS_API_KEY` | Ya (M1) | Daftar gratis di [pexels.com/api](https://www.pexels.com/api/), klik **Your API Key**. Batas default 200 request/jam. |
-| `GEMINI_API_KEY` | Nanti (M3/M4) | [aistudio.google.com](https://aistudio.google.com) → **Get API key**. |
+| `GEMINI_API_KEY` | Disarankan (M2) | Dipakai reviewer naskah: [aistudio.google.com](https://aistudio.google.com) → **Get API key**. Tanpa key ini, review memakai Claude. |
+
 | `ELEVENLABS_API_KEY` | Opsional | [elevenlabs.io](https://elevenlabs.io) → Profile → API Keys. |
 | `TELEGRAM_BOT_TOKEN` | Nanti (M5) | Chat dengan [@BotFather](https://t.me/BotFather) → `/newbot`. |
 
@@ -95,6 +96,25 @@ Biaya tiap panggilan API dicatat di `data/studio.db` (tabel `costs`). Run berhen
 - `config/prompts/*.md`: gaya bahasa dan aturan naskah. Bisa diedit tanpa menyentuh kode.
 - `assets/music/`: taruh mp3 bebas royalti; satu dipilih per video dan volumenya otomatis turun saat narasi.
 
+### Kualitas & gaya
+
+- **Review**: setelah naskah ditulis, reviewer menilai 6 aspek (fakta, kejelasan, kebijakan platform, hook, keterbacaan, konsistensi brand). Di bawah ambang (`review.threshold_avg`, `threshold_min`) naskah direvisi otomatis maksimal 2 kali; jika tetap gagal, run berhenti (`review.on_fail: stop`) dan alasannya ada di `review_failed.json`.
+- **Template** dipilih otomatis dari format naskah: `fakta_cepat` (potongan 2,6 dtk), `listicle` (angka besar tiap poin), `storytelling` (ritme lebih tenang). Ubah di `studio/render/templates/*.yaml`.
+- **Variasi hook** disimpan di tabel `hooks`; hook terbaik dipakai sebagai contoh untuk naskah berikutnya.
+- **Sound effect**: whoosh saat ganti adegan dan pop saat kata kunci muncul (dibuat otomatis; ganti dengan `assets/sfx/whoosh.wav` / `pop.wav` milikmu).
+- **Timestamp kata**: dari edge-tts. Untuk provider TTS tanpa timestamp, pasang faster-whisper: `uv sync --extra whisper`.
+- **QC** juga mengecek loudness (-14 LUFS ±2) dan frame hitam.
+
+### Kolaborasi multi-AI
+
+Tiap tugas (`idea`, `script`, `review`) memilih provider dan model di `config.llm.tasks`, dengan daftar `fallback` yang dicoba berurutan jika provider gagal. Rate limit (429/overloaded) ditunggu dulu 5 dan 10 detik sebelum pindah ke fallback.
+
+Provider yang tersedia: `anthropic`, `gemini`, `openai`, provider OpenAI-compatible apa pun (`type: openai_compat`, mis. OpenRouter/Groq), dan CLI agent yang terpasang di VPS (`type: cli`, mis. `gemini -p`, `claude -p`, `copilot -p`). CLI agent tidak dikenai biaya API, tapi kena batas langganannya masing-masing.
+
+```bash
+python -m studio costs --days 7    # ringkasan biaya per hari/provider/model
+```
+
 ### Test
 
 ```bash
@@ -106,6 +126,6 @@ uv run pytest -m "not ffmpeg"   # lewati test render
 
 ## 4. Roadmap
 
-M1 video lokal ✓ · M2 review kualitas & template · M3 multi-AI router · M4 gaya clay · M5 scheduler, antrian, Telegram · M6 dashboard kantor virtual · M7 upload YouTube/Instagram. Detail di [PLAN.md](PLAN.md).
+M1 video lokal ✓ · M2 review kualitas & template ✓ · M3 multi-AI router ✓ · M4 gaya clay · M5 scheduler, antrian, Telegram · M6 dashboard kantor virtual · M7 upload YouTube/Instagram. Detail di [PLAN.md](PLAN.md).
 
 Atribusi aset: [ATTRIBUTION.md](ATTRIBUTION.md).

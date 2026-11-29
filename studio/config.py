@@ -35,10 +35,20 @@ class PathsCfg(BaseModel):
     assets_dir: str = "assets"
 
 
+class LLMTarget(BaseModel):
+    provider: str
+    model: str
+    effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+
+
 class LLMTaskCfg(BaseModel):
     provider: str = "anthropic"
     model: str = "claude-opus-5-5"
     effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    fallback: list[LLMTarget] = Field(default_factory=list)
+
+    def chain(self) -> list[LLMTarget]:
+        return [LLMTarget(provider=self.provider, model=self.model, effort=self.effort), *self.fallback]
 
 
 class Pricing(BaseModel):
@@ -46,12 +56,39 @@ class Pricing(BaseModel):
     output: float = 0.0
 
 
+class ProviderDef(BaseModel):
+    """Provider tambahan yang didefinisikan di config (selain anthropic/gemini bawaan)."""
+    type: Literal["openai_compat", "cli"]
+    base_url: str | None = None
+    api_key_env: str = "OPENAI_API_KEY"
+    json_schema: bool = True
+    command: list[str] = Field(default_factory=list)
+    timeout: int = 600
+
+
 class LLMCfg(BaseModel):
     tasks: dict[str, LLMTaskCfg] = Field(default_factory=dict)
+    providers: dict[str, ProviderDef] = Field(default_factory=dict)
+    rate_limit_retries: int = 2
     pricing: dict[str, Pricing] = Field(default_factory=dict)
 
     def task(self, name: str) -> LLMTaskCfg:
         return self.tasks.get(name) or LLMTaskCfg()
+
+
+class ReviewCfg(BaseModel):
+    enabled: bool = True
+    threshold_avg: float = 7.5
+    threshold_min: float = 6.0
+    max_revisions: int = 2
+    on_fail: Literal["stop", "continue"] = "stop"
+
+
+class SFXCfg(BaseModel):
+    enabled: bool = True
+    dir: str = "assets/sfx"
+    volume_db: float = -14
+    max_pops: int = 6
 
 
 class TTSCfg(BaseModel):
@@ -60,6 +97,8 @@ class TTSCfg(BaseModel):
     rate: str = "+8%"
     fast_rate: str = "+18%"
     scene_gap_seconds: float = 0.12
+    whisper: bool = True            # pakai faster-whisper jika TTS tidak memberi timestamp
+    whisper_model: str = "small"
 
 
 class VisualCfg(BaseModel):
@@ -180,6 +219,8 @@ class Settings(BaseModel):
     music: MusicCfg = Field(default_factory=MusicCfg)
     render: RenderCfg = Field(default_factory=RenderCfg)
     budget: BudgetCfg = Field(default_factory=BudgetCfg)
+    review: ReviewCfg = Field(default_factory=ReviewCfg)
+    sfx: SFXCfg = Field(default_factory=SFXCfg)
     brand: Brand
     root: Path = ROOT
 
@@ -240,4 +281,4 @@ def secret(name: str) -> str | None:
 
 
 SECRET_ENV_KEYS = ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "PEXELS_API_KEY", "PIXABAY_API_KEY",
-                   "ELEVENLABS_API_KEY", "OPENAI_API_KEY", "TELEGRAM_BOT_TOKEN")
+                   "ELEVENLABS_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "TELEGRAM_BOT_TOKEN")

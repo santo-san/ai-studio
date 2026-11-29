@@ -7,6 +7,7 @@ from ..jobs import Job
 from ..models import Script, Shot, VisualPlan, VoiceResult
 from ..providers import factory
 from ..providers.visual.base import VisualAsset
+from ..render import templates
 
 NAME = "visual"
 OUTPUT = "visuals/plan.json"
@@ -42,7 +43,8 @@ def run(ctx: Context, job: Job) -> VisualPlan:
     script = job.read_model("script.json", Script)
     voice = job.read_model("audio/voice.json", VoiceResult)
     total = round(voice.duration + s.video.outro_seconds, 3)
-    slots = plan_slots(voice, total, s.visual.shot_seconds, s.video.fps)
+    shot_seconds = templates.load(script.format).shot_seconds or s.visual.shot_seconds
+    slots = plan_slots(voice, total, shot_seconds, s.video.fps)
 
     try:
         primary = factory.visual(s.visual.provider, s)

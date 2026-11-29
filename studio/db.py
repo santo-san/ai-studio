@@ -35,6 +35,17 @@ CREATE TABLE IF NOT EXISTS costs (
     usd REAL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS costs_day ON costs(day);
+CREATE TABLE IF NOT EXISTS hooks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    job_id TEXT,
+    topic TEXT,
+    variant TEXT NOT NULL,
+    chosen INTEGER DEFAULT 0,
+    review_score REAL,
+    views INTEGER,
+    retention REAL
+);
 CREATE TABLE IF NOT EXISTS topics (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ts TEXT NOT NULL,
@@ -101,6 +112,34 @@ class DB:
         with self.conn() as c:
             row = c.execute("SELECT COALESCE(SUM(usd),0) FROM costs WHERE job_id=?", (job_id,)).fetchone()
         return float(row[0])
+
+    def cost_summary(self, days: int = 1) -> list[dict]:
+        """Ringkasan biaya per hari, provider, dan model untuk `days` hari terakhir (UTC)."""
+        from datetime import timedelta
+        since = (utcnow().date() - timedelta(days=days - 1)).isoformat()
+        with self.conn() as c:
+            rows = c.execute(
+                "SELECT day, provider, model, COUNT(*) calls, SUM(input_tokens) input_tokens,"
+                " SUM(output_tokens) output_tokens, SUM(usd) usd, COUNT(DISTINCT job_id) jobs"
+                " FROM costs WHERE day>=? GROUP BY day, provider, model ORDER BY day DESC, usd DESC",
+                (since,)).fetchall()
+        return [dict(r) for r in rows]
+
+    # --- hooks: variasi hook disimpan untuk dipelajari (performa diisi saat upload, M7) ---
+    def add_hooks(self, job_id: str, topic: str, variants: list[str], chosen: int, score: float) -> None:
+        with self.conn() as c:
+            c.execute("DELETE FROM hooks WHERE job_id=?", (job_id,))
+            for i, v in enumerate(variants):
+                c.execute("INSERT INTO hooks(ts,job_id,topic,variant,chosen,review_score) VALUES (?,?,?,?,?,?)",
+                          (utcnow().isoformat(), job_id, topic, v, int(i == chosen), score if i == chosen else None))
+
+    def best_hooks(self, limit: int = 5) -> list[str]:
+        """Hook terpilih dengan performa terbaik (views jika ada, lalu skor review)."""
+        with self.conn() as c:
+            rows = c.execute(
+                "SELECT variant FROM hooks WHERE chosen=1 ORDER BY COALESCE(views,-1) DESC,"
+                " COALESCE(review_score,0) DESC, id DESC LIMIT ?", (limit,)).fetchall()
+        return [r[0] for r in rows]
 
     # --- topics -------------------------------------------------------
     def add_topic(self, job_id: str, topic: str, category: str) -> None:

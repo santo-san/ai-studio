@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ...models import Idea, IdeaBatch, PlatformMeta, Scene, Script
+from ...models import Idea, IdeaBatch, PlatformMeta, ReviewScores, ReviewVerdict, Scene, Script
 from .base import LLMResult, M
 
 SAMPLE_IDEAS = IdeaBatch(ideas=[
@@ -56,6 +56,13 @@ SAMPLE_SCRIPT = Script(
 )
 
 
+SAMPLE_REVIEW = ReviewVerdict(
+    scores=ReviewScores(fact_accuracy=9, clarity=8.5, policy_safety=10, hook_strength=8,
+                        readability=8.5, brand_consistency=8),
+    issues=[], suggestions=["Pertahankan hook angka"], best_hook_index=0,
+    fact_check_notes="Gurita memang punya tiga jantung dan hemosianin berbasis tembaga.")
+
+
 class FakeProvider:
     name = "fake"
 
@@ -73,6 +80,8 @@ class FakeProvider:
             data = SAMPLE_IDEAS
         elif schema is Script:
             data = SAMPLE_SCRIPT
+        elif schema is ReviewVerdict:
+            data = SAMPLE_REVIEW
         else:
             raise NotImplementedError(schema)
         return LLMResult(data=schema.model_validate(data.model_dump()), provider="fake", model="fake",

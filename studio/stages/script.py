@@ -55,7 +55,8 @@ def run(ctx: Context, job: Job) -> Script:
     prompt = s.prompt("script").format(
         channel_name=s.brand.name, niche=s.channel.niche, audience=s.channel.audience,
         topic=idea.topic, category=idea.category, angle=idea.angle or "-", hook_idea=idea.hook_idea or "-",
-        min_words=lo, max_words=hi)
+        min_words=lo, max_words=hi,
+        hook_examples="\n".join(f"- {h}" for h in ctx.db.best_hooks(5)) or "- (belum ada)")
     ctx.progress(10, "Menulis naskah")
     script = router.generate(ctx, NAME, system=SYSTEM, prompt=prompt, schema=Script).data
     problems = validate(script, lo, hi)

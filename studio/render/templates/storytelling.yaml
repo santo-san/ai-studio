@@ -1,0 +1,7 @@
+# kisah singkat: ritme lebih tenang, warna hangat
+description: "Kisah singkat dengan ketegangan"
+shot_seconds: 3.6
+label: "KISAH"
+list_badges: false
+grade: {saturation: 1.0, contrast: 1.08}
+sfx_pops: false

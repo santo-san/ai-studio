@@ -1,0 +1,7 @@
+# 1 fakta + twist: potongan cepat, energik
+description: "Satu fakta mengejutkan, potongan cepat"
+shot_seconds: 2.6
+label: "FAKTA"          # badge kecil di pojok kiri atas di bawah watermark
+list_badges: false
+grade: {saturation: 1.15, contrast: 1.07}
+sfx_pops: true

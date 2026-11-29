@@ -8,8 +8,9 @@ from pathlib import Path
 
 from ..context import Context
 from ..jobs import Job
-from ..models import Script, Shot, VisualPlan
-from ..render import ffmpeg
+from ..config import Grade
+from ..models import Script, Shot, VisualPlan, VoiceResult
+from ..render import ffmpeg, sfx, templates
 from ..render.effects import shot_filter
 from ..render.subtitles import Layout, build_cover_ass
 
@@ -27,13 +28,13 @@ def pick_music(music_dir: Path, seed: str) -> Path | None:
     return files[int(hashlib.sha1(seed.encode()).hexdigest(), 16) % len(files)]
 
 
-def render_shot(ctx: Context, job: Job, shot: Shot) -> Path:
+def render_shot(ctx: Context, job: Job, shot: Shot, grade: Grade | None = None) -> Path:
     s = ctx.settings
     out = job.path(f"render/shots/shot_{shot.index:03d}.mp4")
     vf = shot_filter(W=s.video.width, H=s.video.height, fps=s.video.fps, index=shot.index,
                      duration=shot.duration, stop_motion=s.visual.stop_motion,
                      stop_motion_fps=s.visual.stop_motion_fps, jitter_px=s.visual.jitter_px,
-                     grade=s.brand.grade, kind=shot.kind)
+                     grade=grade or s.brand.grade, kind=shot.kind)
     n_frames = round(shot.duration * s.video.fps)
     if shot.kind == "image":
         inp = ["-loop", "1", "-framerate", str(s.video.fps), "-i", shot.path]
@@ -45,7 +46,8 @@ def render_shot(ctx: Context, job: Job, shot: Shot) -> Path:
     return out
 
 
-def build_final_args(ctx: Context, job: Job, total: float, music: Path | None, logo: Path | None) -> list[str]:
+def build_final_args(ctx: Context, job: Job, total: float, music: Path | None, logo: Path | None,
+                     sfx_track: Path | None = None) -> list[str]:
     s = ctx.settings
     r = s.render
     fonts = ffmpeg.escape_filter_path(str(s.fonts_dir))
@@ -57,7 +59,11 @@ def build_final_args(ctx: Context, job: Job, total: float, music: Path | None, l
         music_idx, idx = idx, idx + 1
     if logo:
         args += ["-i", str(logo)]
-        logo_idx = idx
+        logo_idx, idx = idx, idx + 1
+    sfx_idx = None
+    if sfx_track:
+        args += ["-i", str(sfx_track)]
+        sfx_idx = idx
 
     vf = f"[0:v]subtitles=filename=subs/subtitles.ass:fontsdir={fonts}[vs]"
     vout = "[vs]"
@@ -70,19 +76,27 @@ def build_final_args(ctx: Context, job: Job, total: float, music: Path | None, l
 
     norm = (f"loudnorm=I={r.loudness_lufs}:TP=-1.5:LRA=11,aresample=48000,"
             "aformat=sample_fmts=fltp:channel_layouts=stereo")
-    narr = "[1:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad"
+    fmt = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
+    narr = f"[1:a]{fmt},apad"
+    mix = ["[narr]"]
+    af = ""
     if music_idx is not None:
         m = s.music
-        af = (f"{narr},asplit=2[narr][key];"
-              f"[{music_idx}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
-              f"volume={m.volume_db}dB[mus];")
+        af += f"{narr},asplit=2[narr][key];[{music_idx}:a]{fmt},volume={m.volume_db}dB[mus];"
         if m.duck:
             af += "[mus][key]sidechaincompress=threshold=0.03:ratio=10:attack=15:release=350[bed];"
         else:
             af += "[key]anullsink;[mus]anull[bed];"
-        af += f"[narr][bed]amix=inputs=2:duration=first:normalize=0,{norm}[a]"
+        mix.append("[bed]")
     else:
-        af = f"{narr},{norm}[a]"
+        af += f"{narr}[narr];"
+    if sfx_idx is not None:
+        af += f"[{sfx_idx}:a]{fmt},volume={s.sfx.volume_db}dB[fx];"
+        mix.append("[fx]")
+    if len(mix) > 1:
+        af += f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0,{norm}[a]"
+    else:
+        af += f"[narr]{norm}[a]"
 
     return [*args, "-filter_complex", f"{vf};{af}", "-map", vout, "-map", "[a]",
             "-t", f"{total:.3f}", "-r", str(s.video.fps),
@@ -109,13 +123,16 @@ def run(ctx: Context, job: Job) -> str:
     s = ctx.settings
     plan = job.read_model("visuals/plan.json", VisualPlan)
     script = job.read_model("script.json", Script)
+    voice = job.read_model("audio/voice.json", VoiceResult)
+    tpl = templates.load(script.format)
+    grade = tpl.apply_grade(s.brand.grade)
     total = plan.total_duration
 
     done = 0
 
     def _one(shot: Shot) -> Path:
         nonlocal done
-        p = render_shot(ctx, job, shot)
+        p = render_shot(ctx, job, shot, grade)
         done += 1
         ctx.progress(70 * done / len(plan.shots), f"Render shot {done}/{len(plan.shots)}")
         return p
@@ -133,11 +150,18 @@ def run(ctx: Context, job: Job) -> str:
     music = pick_music(s.path(s.music.dir), job.id) if s.music.enabled else None
     logo_cfg = s.brand.watermark.logo
     logo = s.path(logo_cfg) if logo_cfg and s.path(logo_cfg).exists() else None
-    ffmpeg.run(build_final_args(ctx, job, total, music, logo), cwd=job.root)
+    sfx_track = None
+    if s.sfx.enabled:
+        events = sfx.plan_events(voice, script, pops=tpl.sfx_pops, max_pops=s.sfx.max_pops)
+        sfx_track = sfx.build_track(events, sfx.ensure_defaults(s.path(s.sfx.dir), s.cache_dir),
+                                    job.path("render/sfx.wav"), total)
+    ffmpeg.run(build_final_args(ctx, job, total, music, logo,
+                                sfx_track.relative_to(job.root) if sfx_track else None), cwd=job.root)
 
     ctx.progress(92, "Membuat cover")
     render_cover(ctx, job, script, total)
-    job.write_json("render/render.json", {"music": str(music) if music else None,
+    job.write_json("render/render.json", {"template": tpl.name, "sfx": bool(sfx_track),
+                                          "music": str(music) if music else None,
                                           "logo": str(logo) if logo else None, "total": total})
     ctx.emit("artifact", kind="video", preview=OUTPUT)
     return OUTPUT
