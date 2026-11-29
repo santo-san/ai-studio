@@ -17,6 +17,8 @@ class ChannelCfg(BaseModel):
     niche: str = "Fakta Singkat"
     language: str = "id"
     audience: str = ""
+    narration_style: str = ("energik seperti YouTuber hiburan: kalimat pendek dan cepat, banyak penekanan, "
+                            "reaksi spontan (\"Gila!\", \"Serius?\"), angka dan kata kunci diucapkan dramatis")
     categories: list[str] = Field(default_factory=lambda: ["sains"])
 
 
@@ -91,9 +93,36 @@ class SFXCfg(BaseModel):
     max_pops: int = 6
 
 
+class ElevenLabsCfg(BaseModel):
+    voice_id: str = "pNInz6obpgDQGcFmaJgB"   # ganti dengan suara Indonesia dari Voice Library
+    model: str = "eleven_multilingual_v2"
+    stability: float = 0.3          # rendah = lebih ekspresif/naik-turun
+    similarity_boost: float = 0.8
+    style: float = 0.6              # tinggi = lebih dramatis
+    speed: float = 1.1              # 0.7 - 1.2
+    usd_per_1k_chars: float = 0.17  # paket Starter $5 / 30k karakter (perkiraan untuk laporan biaya)
+
+
+class GeminiTTSCfg(BaseModel):
+    model: str = "gemini-2.5-flash-preview-tts"
+    voice: str = "Puck"             # Puck (ceria), Fenrir (bersemangat), Charon (dalam/serius)
+    style: str | None = None        # arahan gaya; kosong = gaya narator YouTube heboh bawaan
+    usd_per_1k_chars: float = 0.01  # perkiraan
+
+
 class TTSCfg(BaseModel):
     provider: str = "edge"
-    fallback: str | None = None     # mis. "espeak": dipakai jika provider utama gagal (offline)
+    fallback: str | list[str] | None = None   # mis. ["edge", "espeak"]: dicoba berurutan jika provider utama gagal
+    elevenlabs: ElevenLabsCfg = Field(default_factory=ElevenLabsCfg)
+    gemini: GeminiTTSCfg = Field(default_factory=GeminiTTSCfg)
+
+    def chain(self) -> list[str]:
+        fb = [self.fallback] if isinstance(self.fallback, str) else list(self.fallback or [])
+        out: list[str] = []
+        for name in [self.provider, *fb]:
+            if name and name not in out:
+                out.append(name)
+        return out
     voice: str = "id-ID-ArdiNeural"
     rate: str = "+8%"
     fast_rate: str = "+18%"
@@ -136,6 +165,9 @@ class MusicCfg(BaseModel):
 class RenderCfg(BaseModel):
     preset: str = "veryfast"
     crf: int = 20
+    # suara "dubbing YouTube": buang dengung rendah, kompresi agar padat & lantang, tambah kejelasan 3 kHz
+    voice_fx: str = ("highpass=f=80,acompressor=threshold=-20dB:ratio=3.5:attack=5:release=80:makeup=2,"
+                     "equalizer=f=3200:t=q:w=1.2:g=3")
     max_bitrate: str = "6M"     # batas bitrate: 58 dtk ~ 45 MB (muat di Telegram 50 MB, upload lebih cepat)
     buffer_size: str = "12M"
     audio_bitrate: str = "160k"

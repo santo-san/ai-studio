@@ -4,6 +4,7 @@ channel:
   niche: "Fakta Singkat"
   language: "id"
   audience: "Penonton Indonesia 15-35 tahun yang suka hal unik, scroll cepat, bahasa santai"
+  narration_style: "energik seperti YouTuber hiburan: kalimat pendek dan cepat, banyak penekanan, reaksi spontan (\"Gila!\", \"Serius?\"), angka dan kata kunci diucapkan dramatis"
   categories: ["sains", "hewan", "tubuh manusia", "sejarah", "teknologi"]
 
 video:
@@ -68,8 +69,25 @@ sfx:
   max_pops: 6
 
 tts:
-  provider: edge            # edge (gratis) | espeak (offline) | fake (untuk test)
-  fallback: espeak          # cadangan offline jika edge gagal (butuh espeak-ng + mbrola-id1); hapus untuk menonaktifkan
+  # Suara narasi:
+  #   elevenlabs = paling ekspresif, gaya narator YouTube heboh (berbayar, ELEVENLABS_API_KEY)
+  #   gemini     = bisa diarahkan gayanya lewat kalimat, murah (GEMINI_API_KEY)
+  #   edge       = gratis, natural tapi datar | espeak = offline, kaku | fake = untuk test
+  provider: edge
+  fallback: [espeak]        # dicoba berurutan jika provider utama gagal, mis. [edge, espeak]
+  elevenlabs:
+    voice_id: "pNInz6obpgDQGcFmaJgB"   # ganti: Voice Library -> filter Indonesian -> cari "energetic narrator"
+    model: eleven_multilingual_v2
+    stability: 0.3          # rendah = intonasi lebih naik-turun
+    similarity_boost: 0.8
+    style: 0.6              # tinggi = lebih dramatis/heboh
+    speed: 1.1              # 0.7 - 1.2
+    usd_per_1k_chars: 0.17
+  gemini:
+    model: gemini-2.5-flash-preview-tts
+    voice: Puck             # Puck (ceria) | Fenrir (bersemangat) | Charon (dalam)
+    style: null             # kosong = gaya narator YouTube heboh bawaan; bisa ditulis sendiri
+    usd_per_1k_chars: 0.01
   voice: "id-ID-ArdiNeural" # alternatif: id-ID-GadisNeural
   rate: "+8%"
   fast_rate: "+18%"         # dipakai otomatis jika narasi terlalu panjang
@@ -102,6 +120,7 @@ music:
 render:
   preset: "veryfast"
   crf: 20
+  voice_fx: "highpass=f=80,acompressor=threshold=-20dB:ratio=3.5:attack=5:release=80:makeup=2,equalizer=f=3200:t=q:w=1.2:g=3"   # suara padat & lantang ala dubbing YouTube; kosongkan untuk mematikan
   max_bitrate: "6M"         # video 58 dtk ~45 MB: muat di Telegram (50 MB) dan cepat diunggah
   buffer_size: "12M"
   audio_bitrate: "160k"

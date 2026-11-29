@@ -157,6 +157,21 @@ Label AI: setiap upload dikirim dengan `containsSyntheticMedia=true` (label "kon
 
 API Instagram belum punya tombol label "AI info", jadi pengungkapan AI ditulis di caption. Batas API: 50 posting per 24 jam.
 
+### Suara narasi (gaya YouTuber heboh)
+
+| Provider | Kesan | Biaya | Key |
+|---|---|---|---|
+| `elevenlabs` | Paling hidup & ekspresif, cocok gaya dubbing YouTube hiburan | Starter $5/bln ≈ 30rb karakter ≈ 40 video | `ELEVENLABS_API_KEY` |
+| `gemini` | Bisa diarahkan lewat kalimat ("heboh, cepat, dramatis") | sangat murah | `GEMINI_API_KEY` |
+| `edge` | Natural tapi datar | gratis | - |
+
+Langkah memilih suara ElevenLabs:
+1. elevenlabs.io → **Voices → Voice Library**, filter *Language: Indonesian*, cari "energetic", "narrator", "YouTube". Dengarkan, klik **Add to my voices**, salin **Voice ID**.
+2. Coba tanpa membuat video: `python -m studio voice-sample --provider elevenlabs --voice <VOICE_ID>` → `voice_sample.wav`.
+3. Isi `tts.provider: elevenlabs`, `tts.elevenlabs.voice_id`, dan `tts.fallback: [gemini, edge, espeak]`. Lebih heboh: turunkan `stability` (0.2–0.3), naikkan `style` (0.6–0.8), `speed` 1.1–1.2.
+
+Naskah juga ditulis dengan gaya energik (`channel.narration_style`) dan suara diproses agar padat & lantang (`render.voice_fx`). Catatan: jangan mengkloning suara pengisi suara tertentu tanpa izinnya; pilih suara dari library atau buat suara sendiri (Voice Design).
+
 ### Suara cadangan offline
 
 Jika edge-tts gagal (jaringan/layanan), pipeline otomatis memakai `tts.fallback: espeak` (espeak-ng + suara MBROLA Indonesia; sudah ada di image Docker, atau `sudo apt install espeak-ng mbrola mbrola-id1`). Kualitasnya lebih kaku, tetapi jadwal tetap jalan.
