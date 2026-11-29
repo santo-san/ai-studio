@@ -140,6 +140,34 @@ class RenderCfg(BaseModel):
     workers: int = 2
 
 
+class ScheduleCfg(BaseModel):
+    enabled: bool = True
+    timezone: str = "Asia/Jakarta"
+    times: list[str] = Field(default_factory=lambda: ["07:00", "17:00"])   # jam membuat video
+    max_per_day: int = 2
+    daily_report: str = "21:00"
+    cleanup: str = "03:30"
+
+
+class QueueCfg(BaseModel):
+    max_attempts: int = 3
+    backoff_minutes: float = 5
+    poll_seconds: int = 20
+
+
+class RetentionCfg(BaseModel):
+    job_days: int = 14        # folder job lama dihapus (kecuali yang menunggu approval)
+    cache_days: int = 30      # cache stok/gambar
+    keep_final_days: int = 60 # final.mp4 & cover di outbox
+
+
+class PublishCfg(BaseModel):
+    mode: Literal["draft", "auto"] = "draft"
+    outbox_dir: str = "outbox"
+    youtube: bool = False
+    instagram: bool = False
+
+
 class BudgetCfg(BaseModel):
     daily_usd: float = 2.0
 
@@ -234,6 +262,10 @@ class Settings(BaseModel):
     render: RenderCfg = Field(default_factory=RenderCfg)
     budget: BudgetCfg = Field(default_factory=BudgetCfg)
     review: ReviewCfg = Field(default_factory=ReviewCfg)
+    schedule: ScheduleCfg = Field(default_factory=ScheduleCfg)
+    queue: QueueCfg = Field(default_factory=QueueCfg)
+    retention: RetentionCfg = Field(default_factory=RetentionCfg)
+    publish: PublishCfg = Field(default_factory=PublishCfg)
     sfx: SFXCfg = Field(default_factory=SFXCfg)
     brand: Brand
     root: Path = ROOT
@@ -250,6 +282,10 @@ class Settings(BaseModel):
     @property
     def jobs_dir(self) -> Path:
         return self.data_dir / "jobs"
+
+    @property
+    def outbox_dir(self) -> Path:
+        return self.path(self.publish.outbox_dir)
 
     @property
     def cache_dir(self) -> Path:

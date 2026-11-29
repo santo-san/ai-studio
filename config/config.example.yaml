@@ -107,3 +107,27 @@ render:
 
 budget:
   daily_usd: 2.0
+
+schedule:
+  enabled: true
+  timezone: "Asia/Jakarta"
+  times: ["07:00", "17:00"]   # jam mulai membuat video (1-2 per hari)
+  max_per_day: 2
+  daily_report: "21:00"       # ringkasan biaya ke Telegram
+  cleanup: "03:30"            # hapus aset lama
+
+queue:
+  max_attempts: 3             # percobaan untuk error sementara (jaringan, rate limit)
+  backoff_minutes: 5          # 5, 10, 20 menit
+  poll_seconds: 20
+
+retention:
+  job_days: 14
+  cache_days: 30
+  keep_final_days: 60
+
+publish:
+  mode: draft                 # draft: masuk outbox/ + minta approve di Telegram. auto: upload langsung (M7)
+  outbox_dir: "outbox"
+  youtube: false
+  instagram: false

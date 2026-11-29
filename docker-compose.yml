@@ -5,10 +5,13 @@ services:
       dockerfile: docker/Dockerfile
     env_file: .env
     volumes:
-      - ./data:/app/data                 # hasil video, cache, database
+      - ./data:/app/data                 # job, cache, database
+      - ./outbox:/app/outbox             # video siap upload + caption
       - ./config:/app/config             # edit config tanpa rebuild
       - ./assets/music:/app/assets/music # musik bebas royalti milikmu
-      - ./assets/brand:/app/assets/brand # logo
-    # Milestone 1: sekali jalan. Milestone 5 mengganti ini dengan service scheduler + dashboard.
-    command: ["run", "--once", "--json-logs"]
-    restart: "no"
+      - ./assets/sfx:/app/assets/sfx
+      - ./assets/brand:/app/assets/brand # logo & maskot
+    command: ["serve"]                   # scheduler + antrian + approval Telegram
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"            # dashboard (M6); akses dari luar lewat reverse proxy/SSH tunnel

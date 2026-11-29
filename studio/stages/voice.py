@@ -6,6 +6,7 @@ import wave
 from pathlib import Path
 
 from ..context import Context
+from ..errors import NonRetryable
 from ..jobs import Job
 from ..models import SceneTiming, Script, VoiceResult, WordTiming
 from ..providers import factory
@@ -86,7 +87,7 @@ def run(ctx: Context, job: Job) -> VoiceResult:
         ctx.log.warning("narration_too_long", duration=result.duration, limit=limit, retry_rate=s.tts.fast_rate)
         result = synthesize(ctx, job, script, s.tts.fast_rate)
     if result.duration > limit:
-        raise RuntimeError(f"Narasi {result.duration:.1f} dtk melebihi batas {limit:.1f} dtk; perpendek naskah")
+        raise NonRetryable(f"Narasi {result.duration:.1f} dtk melebihi batas {limit:.1f} dtk; perpendek naskah")
     job.write_model(OUTPUT, result)
     ctx.emit("artifact", kind="audio", preview=f"{result.duration:.1f} dtk")
     return result

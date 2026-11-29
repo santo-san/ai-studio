@@ -29,6 +29,8 @@ Uji end-to-end tanpa internet/API key: salin `config/config.example.yaml`, ganti
 - Template gaya: `studio/render/templates/*.yaml` dipilih dari `script.format` (shot_seconds, label, badge nomor listicle, grade, SFX).
 - Render: `studio/render/` — `effects.shot_filter` (crop 9:16, Ken Burns, stop motion 12 fps + jitter, grade), `subtitles.py` (ASS karaoke, hook, CTA, watermark, cover; semua posisi di dalam safe zone dari `brand.yaml`), `ffmpeg.py` (wrapper). Render = per shot → concat (`-c copy`) → final (subtitle + logo + narasi + musik dengan sidechain ducking + loudnorm -14 LUFS).
 
+- Operasional: `studio/queue.py` (tabel `jobs`, claim/fail/backoff/recover), `studio/service.py` (worker `process_one`, outbox, `decide` approve/reject, scheduler APScheduler, `cleanup`), `studio/notify.py` (Telegram, polling callback). `NonRetryable` (`studio/errors.py`) untuk kegagalan isi yang tidak perlu diulang.
+
 ## Konvensi
 
 - Python 3.11+, type hints, pydantic v2. Jangan menambah dependensi berat tanpa alasan (VPS 4 vCPU tanpa GPU).

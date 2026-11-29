@@ -6,6 +6,7 @@ Jika skor di bawah ambang, naskah direvisi penulis (tugas `script`) maksimal `re
 from __future__ import annotations
 
 from ..context import Context
+from ..errors import NonRetryable
 from ..jobs import Job
 from ..models import Idea, ReviewReport, ReviewRound, ReviewVerdict, Script
 from ..providers.llm import router
@@ -86,7 +87,7 @@ def run(ctx: Context, job: Job) -> ReviewReport:
                      final.verdict.best_hook_index, final.verdict.scores.hook_strength)
     if not final.passed and cfg.on_fail == "stop":
         job.write_model("review_failed.json", report)
-        raise RuntimeError(f"Naskah tidak lolos review setelah {len(rounds)} putaran "
+        raise NonRetryable(f"Naskah tidak lolos review setelah {len(rounds)} putaran "
                            f"(rata-rata {final.average}); lihat review_failed.json")
     job.write_model(OUTPUT, report)
     ctx.emit("artifact", kind="review", preview=f"skor {final.average}")

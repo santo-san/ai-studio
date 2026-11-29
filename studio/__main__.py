@@ -35,9 +35,9 @@ def run(
     config: Optional[Path] = typer.Option(None, help="Path config.yaml"),
     json_logs: bool = typer.Option(False, help="Log dalam format JSON"),
 ) -> None:
-    """Jalankan pipeline. Scheduler (tanpa --once) datang di milestone 5."""
+    """Jalankan pipeline sekali. Untuk mode terjadwal pakai `serve`."""
     if not once:
-        typer.echo("Mode terjadwal belum tersedia (milestone 5). Pakai --once.", err=True)
+        typer.echo("Pakai --once untuk satu video, atau `python -m studio serve` untuk mode terjadwal.", err=True)
         raise typer.Exit(2)
     ctx = _ctx(config, json_logs)
     jobs_dir = ctx.settings.jobs_dir
@@ -101,6 +101,57 @@ def mascot(config: Optional[Path] = typer.Option(None)) -> None:
     dest.write_bytes(asset.path.read_bytes())
     typer.secho(f"Maskot disimpan: {dest}. Cek hasilnya; jalankan ulang setelah mengubah deskripsi jika kurang pas.",
                 fg="green")
+
+
+@app.command()
+def serve(config: Optional[Path] = typer.Option(None), json_logs: bool = typer.Option(True)) -> None:
+    """Service: scheduler + worker antrian + approval Telegram (dan dashboard di M6)."""
+    from .service import serve_forever
+    serve_forever(_ctx(config, json_logs))
+
+
+@app.command()
+def enqueue(topic: Optional[str] = typer.Option(None), config: Optional[Path] = typer.Option(None)) -> None:
+    """Masukkan satu job ke antrian (diproses oleh `serve`)."""
+    from .service import make_queue
+    ctx = _ctx(config, False)
+    job = Job.create(ctx.settings.jobs_dir)
+    make_queue(ctx).enqueue(job.id, topic)
+    typer.echo(f"Masuk antrian: {job.id}")
+
+
+@app.command("queue")
+def queue_list(config: Optional[Path] = typer.Option(None)) -> None:
+    """Lihat isi antrian."""
+    from .service import make_queue
+    q = make_queue(_ctx(config, False))
+    for j in q.list(limit=50):
+        typer.echo(f"{j.id}  {j.status:<18} tahap={j.current_stage or '-':<9} percobaan={j.attempts}"
+                   + (f"  error={j.error[:80]}" if j.error and j.status != 'awaiting_approval' else ""))
+
+
+@app.command()
+def approve(job_id: str, config: Optional[Path] = typer.Option(None)) -> None:
+    """Setujui video yang menunggu approval."""
+    from .service import decide, make_queue
+    ctx = _ctx(config, False)
+    typer.echo(decide(ctx, make_queue(ctx), job_id, "approve"))
+
+
+@app.command()
+def reject(job_id: str, config: Optional[Path] = typer.Option(None)) -> None:
+    """Tolak video yang menunggu approval."""
+    from .service import decide, make_queue
+    ctx = _ctx(config, False)
+    typer.echo(decide(ctx, make_queue(ctx), job_id, "reject"))
+
+
+@app.command("cleanup")
+def cleanup_cmd(config: Optional[Path] = typer.Option(None)) -> None:
+    """Hapus aset lama sesuai `retention` di config."""
+    from .service import cleanup, make_queue
+    ctx = _ctx(config, False)
+    typer.echo(cleanup(ctx, make_queue(ctx)))
 
 
 @app.command()

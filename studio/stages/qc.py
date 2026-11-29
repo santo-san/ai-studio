@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..config import Settings
 from ..context import Context
+from ..errors import NonRetryable
 from ..jobs import Job
 from ..models import QCCheck, QCReport, VoiceResult
 from ..render import ffmpeg
@@ -68,5 +69,5 @@ def run(ctx: Context, job: Job) -> QCReport:
     failed = [c.name for c in report.checks if not c.passed]
     ctx.emit("artifact", kind="qc", preview="lulus" if report.passed else f"gagal: {', '.join(failed)}")
     if not report.passed:
-        raise RuntimeError(f"QC gagal: {', '.join(failed)} (lihat qc.json)")
+        raise NonRetryable(f"QC gagal: {', '.join(failed)} (lihat qc.json)")
     return report

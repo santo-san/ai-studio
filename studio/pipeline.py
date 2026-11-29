@@ -58,7 +58,7 @@ def run_stage(ctx: Context, job: Job, stage: Stage, **kwargs) -> None:
 
 
 def run_job(ctx: Context, job: Job, *, force: set[str] | None = None, topic: str | None = None,
-            until: str | None = None) -> Job:
+            until: str | None = None, on_stage: Callable[[str], None] | None = None) -> Job:
     force = set(force or ())
     # memaksa ulang satu tahap berarti tahap sesudahnya juga harus diulang
     for f in list(force):
@@ -68,6 +68,8 @@ def run_job(ctx: Context, job: Job, *, force: set[str] | None = None, topic: str
             ctx.log.info("stage_skipped", job=job.id, stage=stage.name, reason="output sudah ada")
         else:
             kwargs = {"topic": topic} if stage.name == "idea" else {}
+            if on_stage:
+                on_stage(stage.name)
             run_stage(ctx, job, stage, **kwargs)
         if until and stage.name == until:
             break

@@ -59,7 +59,7 @@ Spesifikasi yang diuji: 4 vCPU, 8 GB RAM, tanpa GPU. Render satu video 45 detik 
 | `GEMINI_API_KEY` | Disarankan (M2) | Dipakai reviewer naskah: [aistudio.google.com](https://aistudio.google.com) → **Get API key**. Tanpa key ini, review memakai Claude. |
 
 | `ELEVENLABS_API_KEY` | Opsional | [elevenlabs.io](https://elevenlabs.io) → Profile → API Keys. |
-| `TELEGRAM_BOT_TOKEN` | Nanti (M5) | Chat dengan [@BotFather](https://t.me/BotFather) → `/newbot`. |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Disarankan (M5) | Lihat bagian Telegram di bawah. |
 
 Tanpa `PEXELS_API_KEY`, pipeline tetap jalan memakai visual gradien warna brand (placeholder) dan memberi peringatan di log.
 
@@ -95,6 +95,23 @@ Biaya tiap panggilan API dicatat di `data/studio.db` (tabel `costs`). Run berhen
 - `config/brand.yaml`: nama channel, warna, font, ukuran subtitle, safe zone, teks CTA, watermark. Taruh logo PNG transparan di `assets/brand/logo.png` untuk mengganti watermark teks.
 - `config/prompts/*.md`: gaya bahasa dan aturan naskah. Bisa diedit tanpa menyentuh kode.
 - `assets/music/`: taruh mp3 bebas royalti; satu dipilih per video dan volumenya otomatis turun saat narasi.
+
+### Mode terjadwal (VPS)
+
+```bash
+docker compose up -d          # jalan terus, restart otomatis
+docker compose logs -f        # log JSON terstruktur
+docker compose exec studio python -m studio queue      # lihat antrian
+docker compose exec studio python -m studio enqueue --topic "..."   # tambah job manual
+docker compose exec studio python -m studio approve <job_id>
+```
+
+- Jadwal di `config.yaml` → `schedule.times` (default 07:00 dan 17:00 WIB, maks 2 video/hari).
+- Antrian SQLite: error sementara diulang otomatis (5, 10, 20 menit); job yang terputus saat VPS restart dilanjutkan dari tahap terakhir. Naskah gagal review atau QC gagal tidak diulang dan langsung dilaporkan.
+- Video yang lolos masuk `outbox/<job_id>/` (video.mp4, cover.jpg, caption.txt untuk YouTube & Instagram, metadata.json) dan dikirim ke Telegram dengan tombol **Approve/Reject**.
+- Ringkasan biaya harian dikirim ke Telegram pukul 21:00; aset lama dihapus otomatis pukul 03:30 (`retention`).
+
+**Telegram**: buat bot di [@BotFather](https://t.me/BotFather) (`/newbot`) → isi `TELEGRAM_BOT_TOKEN`. Kirim pesan apa saja ke bot, lalu buka `https://api.telegram.org/bot<TOKEN>/getUpdates` dan salin `chat.id` ke `TELEGRAM_CHAT_ID`. Hanya chat ini yang bisa approve.
 
 ### Kualitas & gaya
 
@@ -138,6 +155,6 @@ uv run pytest -m "not ffmpeg"   # lewati test render
 
 ## 4. Roadmap
 
-M1 video lokal ✓ · M2 review kualitas & template ✓ · M3 multi-AI router ✓ · M4 gaya clay ✓ · M5 scheduler, antrian, Telegram · M6 dashboard kantor virtual · M7 upload YouTube/Instagram. Detail di [PLAN.md](PLAN.md).
+M1 video lokal ✓ · M2 review kualitas & template ✓ · M3 multi-AI router ✓ · M4 gaya clay ✓ · M5 scheduler, antrian, Telegram ✓ · M6 dashboard kantor virtual · M7 upload YouTube/Instagram. Detail di [PLAN.md](PLAN.md).
 
 Atribusi aset: [ATTRIBUTION.md](ATTRIBUTION.md).
