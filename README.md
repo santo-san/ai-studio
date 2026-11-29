@@ -2,7 +2,9 @@
 
 Pipeline otomatis yang membuat video pendek vertikal (YouTube Shorts & Instagram Reels) dari ide sampai MP4 siap upload: ide → naskah → review → suara → subtitle → visual → render → QC.
 
-Status: **Milestone 2** — satu perintah menghasilkan satu video lengkap secara lokal (edge-tts + Pexels + FFmpeg + Claude Opus 5.5), dengan review kualitas oleh LLM kedua (Gemini Flash, fallback Claude), revisi otomatis, 3 template gaya, dan sound effect. Rencana lengkap ada di [PLAN.md](PLAN.md).
+Status: **M1–M7 selesai** — pipeline lengkap, review kualitas, multi-AI, gambar clay, antrian + jadwal + Telegram, dashboard kantor virtual, upload YouTube/Instagram (draft default), suara ElevenLabs/Gemini. Rencana di [PLAN.md](PLAN.md).
+
+**Mulai dari sini: [docs/PANDUAN.md](docs/PANDUAN.md)** — langkah demi langkah, termasuk membuat video contoh langsung dari tab GitHub Actions tanpa VPS.
 
 ```bash
 python -m studio run --once

@@ -1,0 +1,105 @@
+name: Buat video contoh
+
+# Jalankan manual: tab Actions -> "Buat video contoh" -> Run workflow.
+# Key diambil dari Settings -> Secrets and variables -> Actions (tidak pernah tampil di log).
+# Hasil (video, cover, caption, naskah) bisa diunduh di bagian "Artifacts" setelah selesai.
+# Tidak ada upload ke YouTube/Instagram dari workflow ini.
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Topik (kosongkan agar AI memilih ide sendiri)"
+        required: false
+        default: ""
+      tts:
+        description: "Suara narasi"
+        type: choice
+        options: [edge, elevenlabs, gemini]
+        default: edge
+      voice_id:
+        description: "Voice ID ElevenLabs / nama suara Gemini (opsional)"
+        required: false
+        default: ""
+      visual_mode:
+        description: "Visual"
+        type: choice
+        options: [pexels, hybrid, clay]
+        default: pexels
+
+permissions:
+  contents: read
+
+jobs:
+  video:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      TTS_PROVIDER: ${{ inputs.tts }}
+      VOICE_ID: ${{ inputs.voice_id }}
+      VISUAL_MODE: ${{ inputs.visual_mode }}
+      TOPIC: ${{ inputs.topic }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cek key wajib
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::Secret ANTHROPIC_API_KEY belum diisi (Settings -> Secrets and variables -> Actions)"; exit 1
+          fi
+          if [ "$TTS_PROVIDER" = "elevenlabs" ] && [ -z "$ELEVENLABS_API_KEY" ]; then
+            echo "::error::Pilih tts=elevenlabs tapi secret ELEVENLABS_API_KEY kosong"; exit 1
+          fi
+          [ -n "$PEXELS_API_KEY" ] || echo "::warning::PEXELS_API_KEY kosong: visual memakai gradien pengganti"
+
+      - name: Pasang ffmpeg & font
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg fontconfig espeak-ng mbrola mbrola-id1
+          mkdir -p ~/.local/share/fonts && cp assets/fonts/*.ttf ~/.local/share/fonts/ && fc-cache -f
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.32"
+
+      - name: Pasang dependensi
+        run: uv sync --frozen
+
+      - name: Siapkan config
+        run: uv run python scripts/ci_config.py
+
+      - name: Buat video
+        run: |
+          if [ -n "$TOPIC" ]; then
+            uv run python -m studio run --once --topic "$TOPIC" --json-logs
+          else
+            uv run python -m studio run --once --json-logs
+          fi
+
+      - name: Kumpulkan hasil
+        if: always()
+        run: |
+          JOB=$(ls -t data/jobs | head -1)
+          mkdir -p hasil
+          [ -n "$JOB" ] || exit 0
+          D=data/jobs/$JOB
+          if [ -f "$D/render/final.mp4" ] && [ -f "$D/qc.json" ]; then
+            uv run python -c "from studio.config import load_settings; from studio.context import Context; from studio.jobs import Job; from studio.service import export_outbox; s=load_settings(); print(export_outbox(Context.create(s), Job.open(s.jobs_dir, '$JOB')))"
+            cp -r outbox/$JOB/. hasil/
+          fi
+          for f in script.json review.json qc.json qc_failed.json render/final.mp4; do
+            [ -f "$D/$f" ] && cp "$D/$f" hasil/ || true
+          done
+          uv run python -m studio costs --days 1 > hasil/biaya.txt || true
+          ls -la hasil
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: video-contoh
+          path: hasil/
+          retention-days: 14
