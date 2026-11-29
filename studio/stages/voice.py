@@ -45,20 +45,22 @@ def concat_wavs(parts: list[Path], out: Path, gap: float) -> list[tuple[float, f
 
 
 def synthesize(ctx: Context, job: Job, script: Script, rate: str) -> VoiceResult:
-    s = ctx.settings
-    try:
-        return _synthesize(ctx, job, script, rate, s.tts.provider)
-    except Exception as e:
-        if not s.tts.fallback or s.tts.fallback == s.tts.provider:
-            raise
-        # semua adegan diulang dengan provider cadangan agar format audio seragam
-        ctx.log.warning("tts_fallback", provider=s.tts.provider, fallback=s.tts.fallback, error=str(e))
-        return _synthesize(ctx, job, script, rate, s.tts.fallback)
+    chain = ctx.settings.tts.chain()
+    for i, provider in enumerate(chain):
+        try:
+            return _synthesize(ctx, job, script, rate, provider)
+        except Exception as e:
+            if i == len(chain) - 1:
+                raise
+            # semua adegan diulang dengan provider cadangan agar format & suara seragam
+            ctx.log.warning("tts_fallback", provider=provider, fallback=chain[i + 1], error=str(e))
+    raise RuntimeError("tidak ada provider TTS")
 
 
 def _synthesize(ctx: Context, job: Job, script: Script, rate: str, provider: str) -> VoiceResult:
     s = ctx.settings
-    tts = factory.tts(provider)
+    tts = factory.tts(provider, s)
+    chars = 0
     parts: list[Path] = []
     per_scene_words: list[list[WordTiming]] = []
     source = "tts"
@@ -66,6 +68,7 @@ def _synthesize(ctx: Context, job: Job, script: Script, rate: str, provider: str
         ctx.progress(100 * i / len(script.scenes), f"Merekam adegan {i + 1}/{len(script.scenes)}")
         wav = job.path(f"audio/parts/scene_{i:02d}.wav")
         words = tts.synthesize(scene.narration, wav, voice=s.tts.voice, rate=rate)
+        chars += len(scene.narration)
         if not words:
             dur = wav_duration(wav)
             if s.tts.whisper and align.whisper_available():
@@ -78,6 +81,10 @@ def _synthesize(ctx: Context, job: Job, script: Script, rate: str, provider: str
         parts.append(wav)
         per_scene_words.append(words)
 
+    paid = getattr(s.tts, provider, None)
+    if paid is not None and hasattr(paid, "usd_per_1k_chars"):
+        ctx.record_cost(provider=provider, model=getattr(paid, "model", provider), units=chars,
+                        usd=chars / 1000 * paid.usd_per_1k_chars)
     spans = concat_wavs(parts, job.path("audio/narration.wav"), s.tts.scene_gap_seconds)
     all_words: list[WordTiming] = []
     scenes: list[SceneTiming] = []

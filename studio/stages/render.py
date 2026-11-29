@@ -77,7 +77,7 @@ def build_final_args(ctx: Context, job: Job, total: float, music: Path | None, l
     norm = (f"loudnorm=I={r.loudness_lufs}:TP=-1.5:LRA=11,aresample=48000,"
             "aformat=sample_fmts=fltp:channel_layouts=stereo")
     fmt = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
-    narr = f"[1:a]{fmt},apad"
+    narr = f"[1:a]{fmt}" + (f",{r.voice_fx}" if r.voice_fx else "") + ",apad"
     mix = ["[narr]"]
     af = ""
     if music_idx is not None:

@@ -203,6 +203,25 @@ def stats(refresh: bool = typer.Option(False, help="Ambil views terbaru dari pla
         typer.echo(f"{p['job_id']}  {p['platform']:<9} views={p['views'] if p['views'] is not None else '-':<8} {p['url']}")
 
 
+@app.command("voice-sample")
+def voice_sample(text: str = typer.Argument("Gila! Ternyata gurita punya tiga jantung, dan darahnya biru! Serius?"),
+                 provider: Optional[str] = typer.Option(None, help="elevenlabs | gemini | edge | espeak"),
+                 voice: Optional[str] = typer.Option(None, help="voice_id ElevenLabs / nama suara Gemini"),
+                 out: Path = typer.Option(Path("voice_sample.wav")),
+                 config: Optional[Path] = typer.Option(None)) -> None:
+    """Coba suara narasi tanpa membuat video, untuk memilih suara & gaya."""
+    from .providers import factory
+    ctx = _ctx(config, False)
+    s = ctx.settings
+    name = provider or s.tts.provider
+    if voice and name == "elevenlabs":
+        s.tts.elevenlabs.voice_id = voice
+    if voice and name == "gemini":
+        s.tts.gemini.voice = voice
+    factory.tts(name, s).synthesize(text, out, voice=voice or s.tts.voice, rate=s.tts.rate)
+    typer.secho(f"Tersimpan: {out} ({name}). Putar dengan pemutar audio apa saja.", fg="green")
+
+
 @app.command("youtube-auth")
 def youtube_auth() -> None:
     """Sekali saja: izinkan aplikasi mengunggah ke kanal YouTube Anda dan dapatkan YOUTUBE_REFRESH_TOKEN."""

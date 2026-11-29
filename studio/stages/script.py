@@ -54,6 +54,7 @@ def run(ctx: Context, job: Job) -> Script:
     lo, hi = s.video.target_words
     prompt = s.prompt("script").format(
         channel_name=s.brand.name, niche=s.channel.niche, audience=s.channel.audience,
+        narration_style=s.channel.narration_style,
         topic=idea.topic, category=idea.category, angle=idea.angle or "-", hook_idea=idea.hook_idea or "-",
         min_words=lo, max_words=hi,
         hook_examples="\n".join(f"- {h}" for h in ctx.db.best_hooks(5)) or "- (belum ada)")
