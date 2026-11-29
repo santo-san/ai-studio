@@ -113,6 +113,23 @@ docker compose exec studio python -m studio approve <job_id>
 
 **Telegram**: buat bot di [@BotFather](https://t.me/BotFather) (`/newbot`) → isi `TELEGRAM_BOT_TOKEN`. Kirim pesan apa saja ke bot, lalu buka `https://api.telegram.org/bot<TOKEN>/getUpdates` dan salin `chat.id` ke `TELEGRAM_CHAT_ID`. Hanya chat ini yang bisa approve.
 
+### Dashboard kantor virtual
+
+`serve` (dan `docker compose up`) sekaligus menjalankan dashboard di port 8000. Port hanya dibuka ke `127.0.0.1`, jadi buka dari laptop lewat SSH tunnel:
+
+```bash
+ssh -L 8000:localhost:8000 user@ip-vps     # lalu buka http://localhost:8000
+```
+
+Isi kantor: 9 karyawan pixel art (Rina riset ide, Bima naskah, Sari editor, Dimas suara, Laras subtitle, Yoga visual, Tari editor video, Agus QC, Nadia social media) plus pojok konsultan (Gemini, CLI agent). Status bergerak real time lewat SSE: mengetik saat bekerja, berjalan membawa berkas ke meja berikutnya, tanda **!** saat error, dan Nadia membawa video ke ruang rapat saat menunggu approval.
+
+- Klik karyawan: tugas, model AI, biaya hari ini, log terbaru.
+- Klik monitor: preview hasil (naskah, audio, video, cover).
+- Klik meja rapat: approve/reject video. Klik papan tulis: jadwal & antrian.
+- Kolom "Topik" + **Buat video** menambah job manual.
+
+Jika dashboard ingin dibuka tanpa tunnel, isi `DASHBOARD_PASSWORD` di `.env` (login basic auth, username bebas) dan pasang di belakang reverse proxy HTTPS. `serve --port 0` mematikan dashboard; `python -m studio web` menjalankan dashboard saja.
+
 ### Kualitas & gaya
 
 - **Review**: setelah naskah ditulis, reviewer menilai 6 aspek (fakta, kejelasan, kebijakan platform, hook, keterbacaan, konsistensi brand). Di bawah ambang (`review.threshold_avg`, `threshold_min`) naskah direvisi otomatis maksimal 2 kali; jika tetap gagal, run berhenti (`review.on_fail: stop`) dan alasannya ada di `review_failed.json`.
@@ -155,6 +172,6 @@ uv run pytest -m "not ffmpeg"   # lewati test render
 
 ## 4. Roadmap
 
-M1 video lokal ✓ · M2 review kualitas & template ✓ · M3 multi-AI router ✓ · M4 gaya clay ✓ · M5 scheduler, antrian, Telegram ✓ · M6 dashboard kantor virtual · M7 upload YouTube/Instagram. Detail di [PLAN.md](PLAN.md).
+M1 video lokal ✓ · M2 review kualitas & template ✓ · M3 multi-AI router ✓ · M4 gaya clay ✓ · M5 scheduler, antrian, Telegram ✓ · M6 dashboard kantor virtual ✓ · M7 upload YouTube/Instagram. Detail di [PLAN.md](PLAN.md).
 
 Atribusi aset: [ATTRIBUTION.md](ATTRIBUTION.md).

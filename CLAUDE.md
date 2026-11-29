@@ -30,6 +30,7 @@ Uji end-to-end tanpa internet/API key: salin `config/config.example.yaml`, ganti
 - Render: `studio/render/` — `effects.shot_filter` (crop 9:16, Ken Burns, stop motion 12 fps + jitter, grade), `subtitles.py` (ASS karaoke, hook, CTA, watermark, cover; semua posisi di dalam safe zone dari `brand.yaml`), `ffmpeg.py` (wrapper). Render = per shot → concat (`-c copy`) → final (subtitle + logo + narasi + musik dengan sidechain ducking + loudnorm -14 LUFS).
 
 - Operasional: `studio/queue.py` (tabel `jobs`, claim/fail/backoff/recover), `studio/service.py` (worker `process_one`, outbox, `decide` approve/reject, scheduler APScheduler, `cleanup`), `studio/notify.py` (Telegram, polling callback). `NonRetryable` (`studio/errors.py`) untuk kegagalan isi yang tidak perlu diulang.
+- Dashboard: `studio/web/` — `office.py` menerjemahkan tabel `events`/`costs`/`jobs` menjadi status karyawan (idle/working/handoff/waiting/error/done), `app.py` FastAPI (API state, detail job, media whitelist, approve/reject, run manual, SSE `/api/events`, basic auth opsional `DASHBOARD_PASSWORD`). Front-end Phaser 3 di `static/office.js` dengan tekstur prosedural (tanpa aset luar); Phaser di-vendor di `static/vendor/` karena CDN bisa diblokir. `serve` menjalankan dashboard di thread uvicorn.
 
 ## Konvensi
 

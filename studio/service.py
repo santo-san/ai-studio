@@ -164,8 +164,25 @@ def build_scheduler(ctx: Context, queue: JobQueue, tg: Telegram):
     return sched
 
 
-def serve_forever(ctx: Context, stop_after: float | None = None) -> None:
-    """Loop utama service: scheduler + worker + polling approval Telegram."""
+def start_dashboard(ctx: Context, host: str, port: int):
+    import threading
+
+    import uvicorn
+
+    from .web.app import create_app
+
+    server = uvicorn.Server(uvicorn.Config(create_app(ctx), host=host, port=port, log_level="warning"))
+    t = threading.Thread(target=server.run, daemon=True, name="dashboard")
+    t.start()
+    ctx.log.info("dashboard_started", url=f"http://{host}:{port}")
+    return server
+
+
+def serve_forever(ctx: Context, stop_after: float | None = None, host: str = "0.0.0.0",
+                  port: int | None = 8000) -> None:
+    """Loop utama service: dashboard + scheduler + worker + polling approval Telegram."""
+    if port:
+        start_dashboard(ctx, host, port)
     queue = make_queue(ctx)
     tg = Telegram(log=ctx.log)
     n = queue.recover()

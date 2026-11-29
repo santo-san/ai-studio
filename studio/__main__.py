@@ -104,10 +104,20 @@ def mascot(config: Optional[Path] = typer.Option(None)) -> None:
 
 
 @app.command()
-def serve(config: Optional[Path] = typer.Option(None), json_logs: bool = typer.Option(True)) -> None:
-    """Service: scheduler + worker antrian + approval Telegram (dan dashboard di M6)."""
+def serve(config: Optional[Path] = typer.Option(None), json_logs: bool = typer.Option(True),
+          host: str = typer.Option("0.0.0.0"), port: int = typer.Option(8000, help="0 = tanpa dashboard")) -> None:
+    """Service: dashboard kantor virtual + scheduler + worker antrian + approval Telegram."""
     from .service import serve_forever
-    serve_forever(_ctx(config, json_logs))
+    serve_forever(_ctx(config, json_logs), host=host, port=port or None)
+
+
+@app.command()
+def web(config: Optional[Path] = typer.Option(None), host: str = typer.Option("127.0.0.1"),
+        port: int = typer.Option(8000)) -> None:
+    """Jalankan dashboard saja (tanpa worker)."""
+    import uvicorn
+    from .web.app import create_app
+    uvicorn.run(create_app(_ctx(config, False)), host=host, port=port, log_level="info")
 
 
 @app.command()

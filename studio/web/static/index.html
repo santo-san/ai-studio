@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Studio — Kantor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231E2A78'/%3E%3Crect x='4' y='4' width='8' height='8' fill='%23FFC93C'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/office.css">
+<script src="/static/vendor/phaser-3.80.1.min.js"></script>
+</head>
+<body>
+<header class="hud">
+  <div class="brand"><span class="logo"></span><strong id="brand-name">AI Studio</strong><span class="live" id="live">● live</span></div>
+  <div class="stats" id="stats"></div>
+  <form class="run" id="run-form">
+    <input id="topic" placeholder="Topik (opsional)" maxlength="120">
+    <button type="submit">Buat video</button>
+  </form>
+</header>
+<main>
+  <div id="game"></div>
+  <aside class="panel" id="panel" hidden>
+    <button class="close" id="panel-close" aria-label="Tutup">×</button>
+    <div id="panel-body"></div>
+  </aside>
+</main>
+<div class="toast" id="toast" hidden></div>
+<script src="/static/office.js"></script>
+</body>
+</html>
