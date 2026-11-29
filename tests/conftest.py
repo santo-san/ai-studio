@@ -28,6 +28,7 @@ def _isolate(monkeypatch):
 def settings(tmp_path):
     s = load_settings(ROOT / "config" / "config.example.yaml")
     s.paths.data_dir = str(tmp_path / "data")
+    s.publish.outbox_dir = str(tmp_path / "outbox")
     for t in s.llm.tasks.values():
         t.provider = "fake"
     s.tts.provider = "fake"

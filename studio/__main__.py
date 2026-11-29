@@ -173,5 +173,56 @@ def costs(days: int = typer.Option(7, help="Jumlah hari ke belakang"),
     typer.echo(daily_report(ctx.db, days, ctx.settings.budget.daily_usd))
 
 
+@app.command()
+def publish(job_id: str, config: Optional[Path] = typer.Option(None)) -> None:
+    """Unggah sekarang video yang sudah di-approve (atau ulangi upload yang gagal)."""
+    from .publish import make_publishers, publish_job
+    from .service import make_queue
+    ctx = _ctx(config, False)
+    q = make_queue(ctx)
+    job = q.get(job_id)
+    if not job:
+        raise typer.BadParameter(f"Job {job_id} tidak ada di antrian")
+    if job.status not in ("approved", "publish_failed", "published"):
+        raise typer.BadParameter(f"Status job {job.status}; approve dulu sebelum upload")
+    pubs = make_publishers(ctx)
+    if not pubs:
+        raise typer.BadParameter("Aktifkan publish.youtube dan/atau publish.instagram di config.yaml")
+    typer.echo(publish_job(ctx, q, job_id, None, pubs))
+
+
+@app.command()
+def stats(refresh: bool = typer.Option(False, help="Ambil views terbaru dari platform"),
+          config: Optional[Path] = typer.Option(None)) -> None:
+    """Daftar video terunggah beserta views."""
+    from .publish import publications, refresh_stats
+    ctx = _ctx(config, False)
+    if refresh:
+        refresh_stats(ctx)
+    for p in publications(ctx):
+        typer.echo(f"{p['job_id']}  {p['platform']:<9} views={p['views'] if p['views'] is not None else '-':<8} {p['url']}")
+
+
+@app.command("youtube-auth")
+def youtube_auth() -> None:
+    """Sekali saja: izinkan aplikasi mengunggah ke kanal YouTube Anda dan dapatkan YOUTUBE_REFRESH_TOKEN."""
+    from urllib.parse import parse_qs, urlparse
+
+    from .config import secret
+    from .publish.youtube import auth_url, exchange_code
+    load_settings(None)  # memuat .env
+    cid, csec = secret("YOUTUBE_CLIENT_ID"), secret("YOUTUBE_CLIENT_SECRET")
+    if not (cid and csec):
+        raise typer.BadParameter("Isi YOUTUBE_CLIENT_ID dan YOUTUBE_CLIENT_SECRET di .env dulu (lihat README)")
+    typer.echo("1. Buka URL ini di browser, login dengan akun pemilik kanal, lalu izinkan:\n")
+    typer.echo(auth_url(cid))
+    typer.echo("\n2. Browser akan membuka http://localhost:8090/?code=... (halaman error tidak apa-apa).")
+    pasted = typer.prompt("   Tempel URL lengkap dari address bar (atau kodenya saja)").strip()
+    code = parse_qs(urlparse(pasted).query).get("code", [pasted])[0]
+    token = exchange_code(cid, csec, code)
+    typer.secho("\nBerhasil. Tambahkan baris ini ke .env (jangan dibagikan):", fg="green")
+    typer.echo(f"YOUTUBE_REFRESH_TOKEN={token}")
+
+
 if __name__ == "__main__":
     app()

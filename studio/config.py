@@ -93,6 +93,7 @@ class SFXCfg(BaseModel):
 
 class TTSCfg(BaseModel):
     provider: str = "edge"
+    fallback: str | None = None     # mis. "espeak": dipakai jika provider utama gagal (offline)
     voice: str = "id-ID-ArdiNeural"
     rate: str = "+8%"
     fast_rate: str = "+18%"
@@ -135,6 +136,8 @@ class MusicCfg(BaseModel):
 class RenderCfg(BaseModel):
     preset: str = "veryfast"
     crf: int = 20
+    max_bitrate: str = "6M"     # batas bitrate: 58 dtk ~ 45 MB (muat di Telegram 50 MB, upload lebih cepat)
+    buffer_size: str = "12M"
     audio_bitrate: str = "160k"
     loudness_lufs: float = -14
     workers: int = 2
@@ -162,10 +165,21 @@ class RetentionCfg(BaseModel):
 
 
 class PublishCfg(BaseModel):
-    mode: Literal["draft", "auto"] = "draft"
+    mode: Literal["draft", "auto"] = "draft"   # draft: tunggu approve; auto: upload tanpa approval
     outbox_dir: str = "outbox"
     youtube: bool = False
     instagram: bool = False
+    youtube_privacy: Literal["public", "unlisted", "private"] = "public"
+    youtube_category: str = "27"               # 27 = Education
+    instagram_share_to_feed: bool = True
+    graph_version: str = "v23.0"               # versi Instagram Graph API
+    instagram_api_host: str = "graph.facebook.com"   # atau graph.instagram.com (token Instagram Login)
+    ai_disclosure: str = "Konten ini dibuat dengan bantuan AI."
+    stats_refresh: str = "06:00"               # ambil jumlah views tiap hari
+
+    @property
+    def enabled(self) -> bool:
+        return self.youtube or self.instagram
 
 
 class BudgetCfg(BaseModel):
@@ -332,4 +346,5 @@ def secret(name: str) -> str | None:
 
 SECRET_ENV_KEYS = ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "PEXELS_API_KEY", "PIXABAY_API_KEY",
                    "ELEVENLABS_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "TELEGRAM_BOT_TOKEN",
-                   "DASHBOARD_PASSWORD")
+                   "DASHBOARD_PASSWORD", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN",
+                   "INSTAGRAM_ACCESS_TOKEN")

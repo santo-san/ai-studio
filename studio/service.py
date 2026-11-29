@@ -77,12 +77,19 @@ def process_one(ctx: Context, queue: JobQueue, tg: Telegram) -> str | None:
         return job.id
 
     out = export_outbox(ctx, job)
-    queue.set_status(job.id, "awaiting_approval", stage="done")
     script = job.read_model("script.json", Script)
     qc = job.read_model("qc.json", QCReport)
     cost = ctx.db.job_cost(job.id)
     caption = (f"🎬 Video baru siap: {script.meta.youtube_title}\n"
                f"Durasi {qc.duration:.0f} dtk · biaya ${cost:.3f}\nHook: {script.hook}\n\nFolder: {out}")
+    p = s.publish
+    if p.mode == "auto" and p.enabled:
+        # mode auto: tanpa approval, worker langsung mengunggah (lihat publish_pending)
+        queue.set_status(job.id, "approved", stage="done")
+        ctx.db.add_event("job_approved", job.id, None, {"auto": True})
+        tg.send(caption + "\n\nMode auto: video langsung diunggah.")
+        return job.id
+    queue.set_status(job.id, "awaiting_approval", stage="done")
     tg.send_for_approval(job.id, caption, out / "video.mp4", out / "cover.jpg")
     ctx.emit("job_ready", job_id=job.id, outbox=str(out))
     return job.id
@@ -97,7 +104,7 @@ def decide(ctx: Context, queue: JobQueue, job_id: str, action: str) -> str:
     status = "approved" if action == "approve" else "rejected"
     queue.set_status(job_id, status)
     ctx.db.add_event(f"job_{status}", job_id, None, {})
-    # Milestone 7: approved + publish.youtube/instagram -> upload otomatis
+    # status approved diunggah oleh worker (publish_pending) jika publish.youtube/instagram aktif
     return status
 
 
@@ -117,7 +124,8 @@ def cleanup(ctx: Context, queue: JobQueue, now: datetime | None = None) -> dict[
     s = ctx.settings
     now = now or datetime.now()
     r = s.retention
-    protected = {j.id for j in queue.list("awaiting_approval", 1000)} | {j.id for j in queue.list("running", 100)}
+    protected = {j.id for st in ("awaiting_approval", "approved", "publish_failed", "running")
+                 for j in queue.list(st, 1000)}
     removed = {"jobs": 0, "cache": 0, "outbox": 0}
 
     def old(p: Path, days: int) -> bool:
@@ -161,6 +169,10 @@ def build_scheduler(ctx: Context, queue: JobQueue, tg: Telegram):
     sched.add_job(lambda: tg.send("📊 Ringkasan biaya hari ini\n" + daily_report(ctx.db, 1, ctx.settings.budget.daily_usd)),
                   at(sc.daily_report), id="daily_report", misfire_grace_time=3600)
     sched.add_job(cleanup, at(sc.cleanup), args=[ctx, queue], id="cleanup", misfire_grace_time=3600)
+    if ctx.settings.publish.enabled:
+        from .publish import refresh_stats
+        sched.add_job(refresh_stats, at(ctx.settings.publish.stats_refresh), args=[ctx], id="stats",
+                      misfire_grace_time=3600)
     return sched
 
 
@@ -188,6 +200,11 @@ def serve_forever(ctx: Context, stop_after: float | None = None, host: str = "0.
     n = queue.recover()
     if n:
         ctx.log.info("jobs_recovered", count=n)
+    from .publish import make_publishers, publish_pending
+    publishers = make_publishers(ctx)
+    for name, pub in publishers.items():
+        if not pub.configured:
+            ctx.log.warning("publish_not_configured", platform=name)
     sched = build_scheduler(ctx, queue, tg)
     sched.start()
     ctx.log.info("service_started", schedule=ctx.settings.schedule.times, telegram=tg.enabled)
@@ -199,6 +216,8 @@ def serve_forever(ctx: Context, stop_after: float | None = None, host: str = "0.
                     decide(ctx, queue, job_id, action)
                 except KeyError:
                     pass
+            if publishers:
+                publish_pending(ctx, queue, tg, publishers)
             if process_one(ctx, queue, tg) is None:
                 time.sleep(ctx.settings.queue.poll_seconds)
     finally:

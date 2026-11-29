@@ -100,7 +100,8 @@ def build_final_args(ctx: Context, job: Job, total: float, music: Path | None, l
 
     return [*args, "-filter_complex", f"{vf};{af}", "-map", vout, "-map", "[a]",
             "-t", f"{total:.3f}", "-r", str(s.video.fps),
-            "-c:v", "libx264", "-preset", r.preset, "-crf", str(r.crf), "-profile:v", "high",
+            "-c:v", "libx264", "-preset", r.preset, "-crf", str(r.crf),
+            "-maxrate", r.max_bitrate, "-bufsize", r.buffer_size, "-profile:v", "high",
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", r.audio_bitrate, "-ar", "48000",
             "-movflags", "+faststart", OUTPUT]
 

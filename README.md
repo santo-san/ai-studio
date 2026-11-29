@@ -60,6 +60,7 @@ Spesifikasi yang diuji: 4 vCPU, 8 GB RAM, tanpa GPU. Render satu video 45 detik 
 
 | `ELEVENLABS_API_KEY` | Opsional | [elevenlabs.io](https://elevenlabs.io) → Profile → API Keys. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Disarankan (M5) | Lihat bagian Telegram di bawah. |
+| `YOUTUBE_*`, `INSTAGRAM_*` | Opsional (M7) | Hanya untuk upload otomatis. Lihat bagian "Upload ke YouTube & Instagram". |
 
 Tanpa `PEXELS_API_KEY`, pipeline tetap jalan memakai visual gradien warna brand (placeholder) dan memberi peringatan di log.
 
@@ -130,6 +131,36 @@ Isi kantor: 9 karyawan pixel art (Rina riset ide, Bima naskah, Sari editor, Dima
 
 Jika dashboard ingin dibuka tanpa tunnel, isi `DASHBOARD_PASSWORD` di `.env` (login basic auth, username bebas) dan pasang di belakang reverse proxy HTTPS. `serve --port 0` mematikan dashboard; `python -m studio web` menjalankan dashboard saja.
 
+### Upload ke YouTube & Instagram
+
+Default tetap **draft**: video masuk outbox dan menunggu approve. Upload hanya terjadi jika `publish.youtube` / `publish.instagram` di `config.yaml` bernilai `true`:
+
+- `mode: draft` → setelah Anda tekan **Approve** (Telegram/dashboard/CLI), worker mengunggah ke platform yang aktif.
+- `mode: auto` → tanpa approval, video yang lolos QC langsung diunggah. Pakai hanya setelah yakin dengan kualitasnya.
+
+Error sementara diulang 3x (15, 30 menit); platform yang sudah berhasil tidak diunggah ulang. Upload manual/ulang: `python -m studio publish <job_id>`. Views diambil tiap pagi (`publish.stats_refresh`) dan dipakai untuk memilih contoh hook terbaik di naskah berikutnya; lihat dengan `python -m studio stats`.
+
+**YouTube** (gratis, kuota 10.000 unit/hari, satu upload ~1.600 unit):
+1. [console.cloud.google.com](https://console.cloud.google.com) → buat project → **APIs & Services → Library** → aktifkan **YouTube Data API v3**.
+2. **OAuth consent screen**: tipe External, tambahkan email Anda sebagai *test user*, lalu **Publish app** (status "In production") agar refresh token tidak kedaluwarsa tiap 7 hari.
+3. **Credentials → Create credentials → OAuth client ID** → tipe *Desktop app*. Salin client ID & secret ke `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET`.
+4. Jalankan `python -m studio youtube-auth`, buka URL yang muncul, izinkan, tempel URL hasil redirect. Salin `YOUTUBE_REFRESH_TOKEN` ke `.env`.
+5. Catatan: video dari project API yang belum diaudit Google bisa terkunci *private*. Ajukan [audit API](https://support.google.com/youtube/contact/yt_api_form) jika itu terjadi.
+
+Label AI: setiap upload dikirim dengan `containsSyntheticMedia=true` (label "konten sintetis/diubah" di YouTube) dan kalimat `publish.ai_disclosure` di deskripsi.
+
+**Instagram Reels** (butuh akun Instagram **Business/Creator**):
+1. Hubungkan akun Instagram ke Facebook Page, buat app di [developers.facebook.com](https://developers.facebook.com) (tipe Business) dengan produk *Instagram*.
+2. Buat token dengan izin `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights`, `pages_read_engagement`. Paling awet: **System User token** di Business Settings (tidak kedaluwarsa). Token user biasa berlaku 60 hari.
+3. Isi `INSTAGRAM_ACCESS_TOKEN` dan `INSTAGRAM_USER_ID` (ID akun IG Business, dari `GET /me/accounts?fields=instagram_business_account`).
+4. Jika token dari "Instagram Login" (bukan Facebook Login), set `publish.instagram_api_host: graph.instagram.com`.
+
+API Instagram belum punya tombol label "AI info", jadi pengungkapan AI ditulis di caption. Batas API: 50 posting per 24 jam.
+
+### Suara cadangan offline
+
+Jika edge-tts gagal (jaringan/layanan), pipeline otomatis memakai `tts.fallback: espeak` (espeak-ng + suara MBROLA Indonesia; sudah ada di image Docker, atau `sudo apt install espeak-ng mbrola mbrola-id1`). Kualitasnya lebih kaku, tetapi jadwal tetap jalan.
+
 ### Kualitas & gaya
 
 - **Review**: setelah naskah ditulis, reviewer menilai 6 aspek (fakta, kejelasan, kebijakan platform, hook, keterbacaan, konsistensi brand). Di bawah ambang (`review.threshold_avg`, `threshold_min`) naskah direvisi otomatis maksimal 2 kali; jika tetap gagal, run berhenti (`review.on_fail: stop`) dan alasannya ada di `review_failed.json`.
@@ -172,6 +203,6 @@ uv run pytest -m "not ffmpeg"   # lewati test render
 
 ## 4. Roadmap
 
-M1 video lokal ✓ · M2 review kualitas & template ✓ · M3 multi-AI router ✓ · M4 gaya clay ✓ · M5 scheduler, antrian, Telegram ✓ · M6 dashboard kantor virtual ✓ · M7 upload YouTube/Instagram. Detail di [PLAN.md](PLAN.md).
+M1 video lokal ✓ · M2 review kualitas & template ✓ · M3 multi-AI router ✓ · M4 gaya clay ✓ · M5 scheduler, antrian, Telegram ✓ · M6 dashboard kantor virtual ✓ · M7 upload YouTube/Instagram ✓. Detail di [PLAN.md](PLAN.md).
 
 Atribusi aset: [ATTRIBUTION.md](ATTRIBUTION.md).

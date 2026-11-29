@@ -46,7 +46,19 @@ def concat_wavs(parts: list[Path], out: Path, gap: float) -> list[tuple[float, f
 
 def synthesize(ctx: Context, job: Job, script: Script, rate: str) -> VoiceResult:
     s = ctx.settings
-    tts = factory.tts(s.tts.provider)
+    try:
+        return _synthesize(ctx, job, script, rate, s.tts.provider)
+    except Exception as e:
+        if not s.tts.fallback or s.tts.fallback == s.tts.provider:
+            raise
+        # semua adegan diulang dengan provider cadangan agar format audio seragam
+        ctx.log.warning("tts_fallback", provider=s.tts.provider, fallback=s.tts.fallback, error=str(e))
+        return _synthesize(ctx, job, script, rate, s.tts.fallback)
+
+
+def _synthesize(ctx: Context, job: Job, script: Script, rate: str, provider: str) -> VoiceResult:
+    s = ctx.settings
+    tts = factory.tts(provider)
     parts: list[Path] = []
     per_scene_words: list[list[WordTiming]] = []
     source = "tts"
@@ -74,7 +86,7 @@ def synthesize(ctx: Context, job: Job, script: Script, rate: str) -> VoiceResult
         for w in words:
             all_words.append(WordTiming(text=w.text, start=round(start + w.start, 3),
                                         end=round(min(start + w.end, end), 3), scene=i))
-    return VoiceResult(provider=s.tts.provider, voice=s.tts.voice, rate=rate, duration=spans[-1][1],
+    return VoiceResult(provider=provider, voice=s.tts.voice, rate=rate, duration=spans[-1][1],
                        scenes=scenes, words=all_words, timing_source=source)
 
 

@@ -30,6 +30,9 @@ def tts(name: str):
     if name == "fake":
         from .tts.fake import FakeTTS
         return FakeTTS()
+    if name == "espeak":
+        from .tts.espeak import EspeakTTS
+        return EspeakTTS()
     raise ValueError(f"Provider TTS tidak dikenal: {name} (ElevenLabs/Gemini TTS menyusul)")
 
 

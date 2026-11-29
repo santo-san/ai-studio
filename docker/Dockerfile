@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg fontconfig ca-certificates tzdata \
+    && apt-get install -y --no-install-recommends ffmpeg fontconfig ca-certificates tzdata espeak-ng mbrola mbrola-id1 \
     && rm -rf /var/lib/apt/lists/*
 
 RUN pip install --no-cache-dir uv==0.11.32

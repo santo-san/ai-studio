@@ -68,7 +68,8 @@ sfx:
   max_pops: 6
 
 tts:
-  provider: edge            # edge (gratis) | fake (untuk test)
+  provider: edge            # edge (gratis) | espeak (offline) | fake (untuk test)
+  fallback: espeak          # cadangan offline jika edge gagal (butuh espeak-ng + mbrola-id1); hapus untuk menonaktifkan
   voice: "id-ID-ArdiNeural" # alternatif: id-ID-GadisNeural
   rate: "+8%"
   fast_rate: "+18%"         # dipakai otomatis jika narasi terlalu panjang
@@ -101,6 +102,8 @@ music:
 render:
   preset: "veryfast"
   crf: 20
+  max_bitrate: "6M"         # video 58 dtk ~45 MB: muat di Telegram (50 MB) dan cepat diunggah
+  buffer_size: "12M"
   audio_bitrate: "160k"
   loudness_lufs: -14
   workers: 2
@@ -127,7 +130,14 @@ retention:
   keep_final_days: 60
 
 publish:
-  mode: draft                 # draft: masuk outbox/ + minta approve di Telegram. auto: upload langsung (M7)
+  mode: draft                 # draft: masuk outbox/ + approve di Telegram/dashboard, lalu upload. auto: upload tanpa approval
   outbox_dir: "outbox"
-  youtube: false
-  instagram: false
+  youtube: false              # true: upload ke YouTube setelah approve (butuh YOUTUBE_* di .env)
+  instagram: false            # true: upload Reels ke Instagram setelah approve (butuh INSTAGRAM_* di .env)
+  youtube_privacy: public     # public | unlisted | private
+  youtube_category: "27"      # 27 = Education
+  instagram_share_to_feed: true
+  graph_version: "v23.0"
+  instagram_api_host: graph.facebook.com   # graph.instagram.com jika token dari "Instagram Login"
+  ai_disclosure: "Konten ini dibuat dengan bantuan AI."
+  stats_refresh: "06:00"      # jam mengambil views untuk belajar hook terbaik

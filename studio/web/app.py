@@ -80,6 +80,8 @@ def create_app(ctx: Context) -> FastAPI:
             if job.exists(name):
                 out["qc"] = job.read_model(name, QCReport).model_dump()
         out["cost"] = round(ctx.db.job_cost(job_id), 4)
+        from ..publish import publications
+        out["publications"] = [{k: p[k] for k in ("platform", "url", "views")} for p in publications(ctx, job_id)]
         return out
 
     @app.get("/media/{job_id}/{path:path}", dependencies=[Depends(auth)])

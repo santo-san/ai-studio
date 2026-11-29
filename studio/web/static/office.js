@@ -250,6 +250,7 @@
     if (["visual", "render", "qc", "publish"].includes(id) && d.files.includes("render/final.mp4")) body += `<video controls playsinline src="${m("render/final.mp4")}"></video>`;
     if (["publish", "render"].includes(id) && d.files.includes("render/cover.jpg")) body += `<img alt="cover" src="${m("render/cover.jpg")}">`;
     if (d.qc) body += `<pre>${esc(d.qc.checks.map((c) => `${c.passed ? "✓" : "✗"} ${c.name}: ${c.detail}`).join("\n"))}</pre>`;
+    if (id === "publish" && d.publications?.length) body += `<div class="card">${d.publications.map((p) => `<p>${esc(p.platform)}: <a href="${/^https:\/\//.test(p.url || "") ? esc(p.url) : "#"}" target="_blank" rel="noopener">${esc(p.url || "-")}</a> · views ${p.views ?? "-"}</p>`).join("")}</div>`;
     showPanel(`<h2>Monitor ${esc(e.name)}</h2><div class="role">${esc(d.id)} · biaya $${d.cost}</div>${body || "<p>Belum ada hasil untuk ditampilkan.</p>"}`, "preview", id);
   }
   window.__preview = openPreview;
