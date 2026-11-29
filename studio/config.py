@@ -35,10 +35,20 @@ class PathsCfg(BaseModel):
     assets_dir: str = "assets"
 
 
+class LLMTarget(BaseModel):
+    provider: str
+    model: str
+    effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+
+
 class LLMTaskCfg(BaseModel):
     provider: str = "anthropic"
     model: str = "claude-opus-5-5"
     effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    fallback: list[LLMTarget] = Field(default_factory=list)
+
+    def chain(self) -> list[LLMTarget]:
+        return [LLMTarget(provider=self.provider, model=self.model, effort=self.effort), *self.fallback]
 
 
 class Pricing(BaseModel):
@@ -54,12 +64,29 @@ class LLMCfg(BaseModel):
         return self.tasks.get(name) or LLMTaskCfg()
 
 
+class ReviewCfg(BaseModel):
+    enabled: bool = True
+    threshold_avg: float = 7.5
+    threshold_min: float = 6.0
+    max_revisions: int = 2
+    on_fail: Literal["stop", "continue"] = "stop"
+
+
+class SFXCfg(BaseModel):
+    enabled: bool = True
+    dir: str = "assets/sfx"
+    volume_db: float = -14
+    max_pops: int = 6
+
+
 class TTSCfg(BaseModel):
     provider: str = "edge"
     voice: str = "id-ID-ArdiNeural"
     rate: str = "+8%"
     fast_rate: str = "+18%"
     scene_gap_seconds: float = 0.12
+    whisper: bool = True            # pakai faster-whisper jika TTS tidak memberi timestamp
+    whisper_model: str = "small"
 
 
 class VisualCfg(BaseModel):
@@ -180,6 +207,8 @@ class Settings(BaseModel):
     music: MusicCfg = Field(default_factory=MusicCfg)
     render: RenderCfg = Field(default_factory=RenderCfg)
     budget: BudgetCfg = Field(default_factory=BudgetCfg)
+    review: ReviewCfg = Field(default_factory=ReviewCfg)
+    sfx: SFXCfg = Field(default_factory=SFXCfg)
     brand: Brand
     root: Path = ROOT
 

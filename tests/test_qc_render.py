@@ -52,3 +52,17 @@ def test_pick_music(tmp_path):
     (tmp_path / "a.mp3").write_bytes(b"")
     (tmp_path / "notes.txt").write_text("")
     assert pick_music(tmp_path, "x").name == "a.mp3"
+
+
+def test_parse_loudness_and_black():
+    from studio.render.ffmpeg import parse_blackdetect, parse_ebur128
+    log = "Summary:\n  Integrated loudness:\n    I:         -14.2 LUFS\n[blackdetect @ 0x] black_start:0 black_end:1.5 black_duration:1.5"
+    assert parse_ebur128(log) == -14.2
+    assert parse_blackdetect(log) == [(0.0, 1.5)]
+
+
+def test_qc_loudness_and_black(settings):
+    r = evaluate(settings, probe(), {"mean_volume": -18.0, "max_volume": -1.5}, voice(), True,
+                 loudness=-20.5, black=[(0.0, 1.2)])
+    failed = {c.name for c in r.checks if not c.passed}
+    assert failed == {"loudness", "tanpa_frame_hitam"}

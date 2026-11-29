@@ -33,7 +33,7 @@ def test_run_once_produces_valid_mp4(small_settings, music):
     assert (job.root / "render/final.mp4").stat().st_size > 10_000
     assert (job.root / "render/cover.jpg").exists()
     types = [e["type"] for e in ctx.db.events() if e["job_id"] == job.id]
-    assert types.count("job_started") == 7 and types.count("job_done") == 7
+    assert types.count("job_started") == 8 and types.count("job_done") == 8
 
     # resume: semua tahap dilewati; force ulang dari subtitle hanya mengulang tahap sesudahnya
     before = len(ctx.db.events())

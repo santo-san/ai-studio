@@ -8,7 +8,7 @@ from typing import Callable
 
 from .context import Context
 from .jobs import Job
-from .stages import idea, qc, render, script, subtitle, visual, voice
+from .stages import idea, qc, render, review, script, subtitle, visual, voice
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,7 @@ class Stage:
 STAGES: list[Stage] = [
     Stage(idea.NAME, idea.OUTPUT, idea.run, "Riset Tren & Ide"),
     Stage(script.NAME, script.OUTPUT, script.run, "Penulis Naskah"),
+    Stage(review.NAME, review.OUTPUT, review.run, "Editor/Reviewer"),
     Stage(voice.NAME, voice.OUTPUT, voice.run, "Pengisi Suara"),
     Stage(subtitle.NAME, subtitle.OUTPUT, subtitle.run, "Desainer Subtitle"),
     Stage(visual.NAME, visual.OUTPUT, visual.run, "Desainer Visual"),

@@ -61,3 +61,14 @@ def parse_volumedetect(stderr: str) -> dict[str, float]:
 def escape_filter_path(path: str) -> str:
     """Escape path untuk dipakai di dalam argumen filter (subtitles=..., fontsdir=...)."""
     return path.replace("\\", "/").replace(":", r"\:").replace("'", r"\'").replace(",", r"\,")
+
+
+def parse_ebur128(stderr: str) -> float | None:
+    """Ambil integrated loudness (LUFS) dari ringkasan filter ebur128."""
+    m = re.findall(r"I:\s*(-?[\d.]+) LUFS", stderr)
+    return float(m[-1]) if m else None
+
+
+def parse_blackdetect(stderr: str) -> list[tuple[float, float]]:
+    return [(float(a), float(b)) for a, b in
+            re.findall(r"black_start:\s*([\d.]+)\s+black_end:\s*([\d.]+)", stderr)]

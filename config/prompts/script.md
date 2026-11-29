@@ -21,3 +21,6 @@ Aturan naskah:
 - Angka ditulis dengan cara diucapkan dalam narasi jika perlu agar TTS membacanya benar (misal "tiga ratus" boleh, "300" juga boleh).
 - Metadata: judul YouTube <= 70 karakter dengan kata kunci di depan; deskripsi 2-3 kalimat; 5-10 tag; caption Instagram santai 1-3 kalimat; 5-10 hashtag (tanpa spasi, diawali #, termasuk #shorts dan #faktaunik).
 - sources_hint: 1-3 sumber umum tempat fakta ini bisa dicek.
+
+Contoh hook yang pernah berhasil di channel ini (pelajari polanya, jangan disalin):
+{hook_examples}
