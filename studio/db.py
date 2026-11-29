@@ -113,6 +113,18 @@ class DB:
             row = c.execute("SELECT COALESCE(SUM(usd),0) FROM costs WHERE job_id=?", (job_id,)).fetchone()
         return float(row[0])
 
+    def cost_summary(self, days: int = 1) -> list[dict]:
+        """Ringkasan biaya per hari, provider, dan model untuk `days` hari terakhir (UTC)."""
+        from datetime import timedelta
+        since = (utcnow().date() - timedelta(days=days - 1)).isoformat()
+        with self.conn() as c:
+            rows = c.execute(
+                "SELECT day, provider, model, COUNT(*) calls, SUM(input_tokens) input_tokens,"
+                " SUM(output_tokens) output_tokens, SUM(usd) usd, COUNT(DISTINCT job_id) jobs"
+                " FROM costs WHERE day>=? GROUP BY day, provider, model ORDER BY day DESC, usd DESC",
+                (since,)).fetchall()
+        return [dict(r) for r in rows]
+
     # --- hooks: variasi hook disimpan untuk dipelajari (performa diisi saat upload, M7) ---
     def add_hooks(self, job_id: str, topic: str, variants: list[str], chosen: int, score: float) -> None:
         with self.conn() as c:

@@ -105,6 +105,16 @@ Biaya tiap panggilan API dicatat di `data/studio.db` (tabel `costs`). Run berhen
 - **Timestamp kata**: dari edge-tts. Untuk provider TTS tanpa timestamp, pasang faster-whisper: `uv sync --extra whisper`.
 - **QC** juga mengecek loudness (-14 LUFS ±2) dan frame hitam.
 
+### Kolaborasi multi-AI
+
+Tiap tugas (`idea`, `script`, `review`) memilih provider dan model di `config.llm.tasks`, dengan daftar `fallback` yang dicoba berurutan jika provider gagal. Rate limit (429/overloaded) ditunggu dulu 5 dan 10 detik sebelum pindah ke fallback.
+
+Provider yang tersedia: `anthropic`, `gemini`, `openai`, provider OpenAI-compatible apa pun (`type: openai_compat`, mis. OpenRouter/Groq), dan CLI agent yang terpasang di VPS (`type: cli`, mis. `gemini -p`, `claude -p`, `copilot -p`). CLI agent tidak dikenai biaya API, tapi kena batas langganannya masing-masing.
+
+```bash
+python -m studio costs --days 7    # ringkasan biaya per hari/provider/model
+```
+
 ### Test
 
 ```bash
@@ -116,6 +126,6 @@ uv run pytest -m "not ffmpeg"   # lewati test render
 
 ## 4. Roadmap
 
-M1 video lokal ✓ · M2 review kualitas & template ✓ · M3 multi-AI router · M4 gaya clay · M5 scheduler, antrian, Telegram · M6 dashboard kantor virtual · M7 upload YouTube/Instagram. Detail di [PLAN.md](PLAN.md).
+M1 video lokal ✓ · M2 review kualitas & template ✓ · M3 multi-AI router ✓ · M4 gaya clay · M5 scheduler, antrian, Telegram · M6 dashboard kantor virtual · M7 upload YouTube/Instagram. Detail di [PLAN.md](PLAN.md).
 
 Atribusi aset: [ATTRIBUTION.md](ATTRIBUTION.md).

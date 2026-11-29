@@ -56,8 +56,20 @@ class Pricing(BaseModel):
     output: float = 0.0
 
 
+class ProviderDef(BaseModel):
+    """Provider tambahan yang didefinisikan di config (selain anthropic/gemini bawaan)."""
+    type: Literal["openai_compat", "cli"]
+    base_url: str | None = None
+    api_key_env: str = "OPENAI_API_KEY"
+    json_schema: bool = True
+    command: list[str] = Field(default_factory=list)
+    timeout: int = 600
+
+
 class LLMCfg(BaseModel):
     tasks: dict[str, LLMTaskCfg] = Field(default_factory=dict)
+    providers: dict[str, ProviderDef] = Field(default_factory=dict)
+    rate_limit_retries: int = 2
     pricing: dict[str, Pricing] = Field(default_factory=dict)
 
     def task(self, name: str) -> LLMTaskCfg:
@@ -269,4 +281,4 @@ def secret(name: str) -> str | None:
 
 
 SECRET_ENV_KEYS = ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "PEXELS_API_KEY", "PIXABAY_API_KEY",
-                   "ELEVENLABS_API_KEY", "OPENAI_API_KEY", "TELEGRAM_BOT_TOKEN")
+                   "ELEVENLABS_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "TELEGRAM_BOT_TOKEN")

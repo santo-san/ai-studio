@@ -22,7 +22,7 @@ Uji end-to-end tanpa internet/API key: salin `config/config.example.yaml`, ganti
 - `studio/context.py` — `Context`: settings, DB, logger, `emit()` event (`job_started`, `job_progress`, `job_done`, `job_failed`, `artifact`), `record_cost()`, `check_budget()`. Pipeline TIDAK boleh tahu soal dashboard/kantor virtual; dashboard hanya membaca tabel `events`.
 - `studio/db.py` — SQLite (`events`, `costs`, `topics`, `hooks`). Skema `CREATE IF NOT EXISTS`.
 - Provider di belakang interface (Protocol):
-  - LLM: `providers/llm/` (anthropic, gemini, fake) — `generate_json(system, prompt, schema, model, effort) -> LLMResult`. Selalu lewat `router.generate(ctx, task, ...)`: mencoba provider utama lalu `fallback` dari config, mencatat biaya, mengecek anggaran. Model per tugas di `config.llm.tasks`; reviewer sengaja beda model dari penulis.
+  - LLM: `providers/llm/` (anthropic, gemini, openai_compat, cli_agent, fake; provider custom didefinisikan di `config.llm.providers`) — `generate_json(system, prompt, schema, model, effort) -> LLMResult`. Selalu lewat `router.generate(ctx, task, ...)`: mencoba provider utama lalu `fallback` dari config, menunggu saat rate limit (`router.sleep`, di-patch di test), mencatat biaya, mengecek anggaran. Ringkasan biaya: `studio/costs.py`. Model per tugas di `config.llm.tasks`; reviewer sengaja beda model dari penulis.
   - TTS: `providers/tts/` — `synthesize(text, out_wav, voice, rate) -> list[WordTiming]` (kosong = pipeline mengestimasi).
   - Visual: `providers/visual/` — `fetch(query, count, min_duration, exclude, cache_dir) -> list[VisualAsset]`.
   - Buat provider lewat `providers/factory.py` / `router._provider`; test menyuntik mock dengan `factory.override(...)` / `router.register(...)`.

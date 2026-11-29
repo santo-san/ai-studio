@@ -16,6 +16,7 @@ def _isolate(monkeypatch):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.delenv("STUDIO_CONFIG", raising=False)
     configure_logging()
+    monkeypatch.setattr(router, "sleep", lambda s: None)  # jangan benar-benar menunggu saat rate limit
     router.reset()
     factory.reset()
     yield

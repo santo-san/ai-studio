@@ -83,5 +83,14 @@ def jobs(config: Optional[Path] = typer.Option(None)) -> None:
             typer.echo(f"{j.id}  [{len(done)}/{len(STAGES)}]  {', '.join(done)}")
 
 
+@app.command()
+def costs(days: int = typer.Option(7, help="Jumlah hari ke belakang"),
+          config: Optional[Path] = typer.Option(None)) -> None:
+    """Ringkasan biaya API per hari/provider/model."""
+    from .costs import daily_report
+    ctx = _ctx(config, False)
+    typer.echo(daily_report(ctx.db, days, ctx.settings.budget.daily_usd))
+
+
 if __name__ == "__main__":
     app()

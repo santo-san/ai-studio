@@ -22,8 +22,18 @@ paths:
 llm:
   # Per tugas: provider + model. Router & fallback lengkap datang di milestone 3.
   tasks:
-    idea:   {provider: anthropic, model: claude-opus-5-5, effort: medium}
-    script: {provider: anthropic, model: claude-opus-5-5, effort: high}
+    idea:
+      provider: anthropic
+      model: claude-opus-5-5
+      effort: medium
+      fallback:
+        - {provider: gemini, model: gemini-flash-latest, effort: medium}
+    script:
+      provider: anthropic
+      model: claude-opus-5-5
+      effort: high
+      fallback:
+        - {provider: claude_cli, model: "", effort: high}   # aktif hanya jika CLI terpasang
     # Reviewer sengaja model berbeda dari penulis. Jika GEMINI_API_KEY kosong/gagal, pakai Claude.
     review:
       provider: gemini
@@ -31,6 +41,13 @@ llm:
       effort: medium
       fallback:
         - {provider: anthropic, model: claude-opus-5-5, effort: medium}
+  # Provider tambahan (opsional). Pakai namanya di tasks/fallback.
+  providers:
+    openrouter: {type: openai_compat, base_url: "https://openrouter.ai/api/v1", api_key_env: OPENROUTER_API_KEY}
+    gemini_cli: {type: cli, command: ["gemini", "-p", "{prompt}"], timeout: 600}
+    claude_cli: {type: cli, command: ["claude", "-p", "{prompt}"], timeout: 900}   # login akun Claude di VPS
+    copilot_cli: {type: cli, command: ["copilot", "-p", "{prompt}"], timeout: 900}
+  rate_limit_retries: 2   # tunggu 5 dtk, 10 dtk sebelum pindah ke fallback
   # Harga USD per 1 juta token, dipakai untuk mencatat biaya.
   pricing:
     claude-opus-5-5: {input: 4.0, output: 20.0}
