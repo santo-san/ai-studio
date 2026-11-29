@@ -1,0 +1,63 @@
+# Brand kit: semua template video wajib memakai ini agar channel konsisten.
+name: "Fakta Kilat"          # placeholder, ganti dengan nama channel
+handle: "@faktakilat"
+
+colors:                      # hex RGB
+  primary: "#1E2A78"         # biru tua: latar kartu, outline
+  accent: "#FFC93C"          # kuning hangat: kata kunci & kata aktif
+  text: "#FFFFFF"
+  outline: "#0B0F2E"
+
+fonts:                       # Google Fonts (OFL), file ada di assets/fonts
+  heading: {file: "assets/fonts/Poppins-ExtraBold.ttf", family: "Poppins ExtraBold"}
+  body:    {file: "assets/fonts/Poppins-Bold.ttf",      family: "Poppins"}
+
+safe_zone:                   # persen layar yang dihindari untuk teks penting
+  top_pct: 10
+  bottom_pct: 20
+  left_pct: 6
+  right_pct: 16              # tombol like/comment/share
+
+subtitle:
+  font_size: 88
+  max_words_per_line: 4
+  max_chars_per_line: 16
+  outline: 7
+  shadow: 3
+  active_scale: 115
+  position_y_pct: 72         # garis bawah subtitle (di atas zona bawah 20%)
+
+hook:
+  font_size: 104
+  seconds: 2.4
+  position_y_pct: 30
+
+watermark:
+  text: "@faktakilat"
+  logo: "assets/brand/logo.png"   # opsional; jika tidak ada, pakai teks
+  font_size: 38
+  opacity: 0.8
+
+outro:
+  cta_text: "Follow buat fakta lainnya!"
+  seconds: 2.2
+
+cover:
+  font_size: 150
+  position_y_pct: 40
+
+grade:
+  saturation: 1.12
+  contrast: 1.05
+  vignette: true
+  grain: 5
+
+# Untuk milestone 4 (gaya clay). Maskot orisinal, bukan karakter studio lain.
+clay_style:
+  style_prompt: >-
+    handmade claymation diorama, plasticine figures with visible fingerprint texture,
+    soft studio lighting, shallow depth of field, miniature set, warm pastel palette,
+    vertical 9:16 composition
+  mascot: >-
+    "Kilo", a small round clay creature in warm yellow (#FFC93C) with big curious eyes,
+    tiny navy-blue scarf, stubby arms
