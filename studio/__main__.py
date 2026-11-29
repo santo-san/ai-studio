@@ -84,6 +84,26 @@ def jobs(config: Optional[Path] = typer.Option(None)) -> None:
 
 
 @app.command()
+def mascot(config: Optional[Path] = typer.Option(None)) -> None:
+    """Buat gambar referensi maskot (assets/brand/mascot.png) dari deskripsi di brand.yaml."""
+    from .providers.visual.clay import ClayImageProvider, build_prompt
+    ctx = _ctx(config, False)
+    s = ctx.settings
+    cfg = s.visual.clay
+    prompt = build_prompt(s.brand.clay_style.style_prompt,
+                          "character design sheet: the mascot alone, full body, front view, plain light background",
+                          s.brand.clay_style.mascot)
+    asset, cached = ClayImageProvider(cfg.model).generate(prompt, s.cache_dir)
+    if not cached:
+        ctx.record_cost(provider="clay", model=cfg.model, units=1, usd=cfg.usd_per_image)
+    dest = s.path(cfg.mascot_reference or "assets/brand/mascot.png")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(asset.path.read_bytes())
+    typer.secho(f"Maskot disimpan: {dest}. Cek hasilnya; jalankan ulang setelah mengubah deskripsi jika kurang pas.",
+                fg="green")
+
+
+@app.command()
 def costs(days: int = typer.Option(7, help="Jumlah hari ke belakang"),
           config: Optional[Path] = typer.Option(None)) -> None:
     """Ringkasan biaya API per hari/provider/model."""

@@ -13,6 +13,10 @@ def override(kind: str, name: str, instance: Any) -> None:
     _overrides[(kind, name)] = instance
 
 
+def override_get(kind: str, name: str):
+    return _overrides.get((kind, name))
+
+
 def reset() -> None:
     _overrides.clear()
 

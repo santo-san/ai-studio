@@ -101,8 +101,22 @@ class TTSCfg(BaseModel):
     whisper_model: str = "small"
 
 
+class ClayCfg(BaseModel):
+    model: str = "imagen-4.0-fast-generate-001"
+    usd_per_image: float = 0.02
+    max_images_per_video: int = 6
+    monthly_budget_idr: float = 200_000
+    idr_per_usd: float = 16_500
+    mascot_reference: str | None = "assets/brand/mascot.png"
+
+    @property
+    def monthly_budget_usd(self) -> float:
+        return self.monthly_budget_idr / self.idr_per_usd
+
+
 class VisualCfg(BaseModel):
     mode: Literal["pexels", "clay", "hybrid"] = "pexels"
+    clay: ClayCfg = Field(default_factory=ClayCfg)
     provider: str = "pexels"
     fallback_provider: str | None = "placeholder"
     shot_seconds: float = 3.0

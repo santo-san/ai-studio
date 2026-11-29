@@ -77,7 +77,14 @@ tts:
   whisper_model: "small"
 
 visual:
-  mode: pexels              # pexels | clay (M4) | hybrid (M4)
+  mode: pexels              # pexels | clay (semua adegan gambar clay) | hybrid (hook & penutup clay, sisanya Pexels)
+  clay:
+    model: "imagen-4.0-fast-generate-001"   # atau model gambar Gemini yang menerima gambar referensi
+    usd_per_image: 0.02                     # perkiraan; cek harga terbaru
+    max_images_per_video: 6                 # 1 gambar dipakai untuk 2-3 shot dengan crop berbeda
+    monthly_budget_idr: 200000              # batas keras; jika habis otomatis kembali ke Pexels
+    idr_per_usd: 16500
+    mascot_reference: "assets/brand/mascot.png"   # opsional, untuk model Gemini image
   provider: pexels          # pexels | placeholder
   fallback_provider: placeholder
   shot_seconds: 3.0         # ganti visual tiap ~2-4 dtk

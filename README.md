@@ -105,6 +105,18 @@ Biaya tiap panggilan API dicatat di `data/studio.db` (tabel `costs`). Run berhen
 - **Timestamp kata**: dari edge-tts. Untuk provider TTS tanpa timestamp, pasang faster-whisper: `uv sync --extra whisper`.
 - **QC** juga mengecek loudness (-14 LUFS ±2) dan frame hitam.
 
+### Gaya clay (stop motion)
+
+Atur `visual.mode` di config:
+
+- `pexels` (default, gratis): stok video asli + efek stop motion 12 fps.
+- `hybrid`: adegan hook dan penutup memakai gambar claymation AI dengan maskot, sisanya Pexels. Biaya sekitar 2 gambar per video.
+- `clay`: semua adegan memakai gambar claymation (maks `max_images_per_video`, satu gambar dipakai untuk 2-3 shot dengan gerak kamera berbeda).
+
+Gambar dibuat dengan Imagen/Gemini (`GEMINI_API_KEY`), di-cache, dan dibatasi `visual.clay.monthly_budget_idr` (default Rp200.000/bulan). Jika anggaran habis atau pembuatan gambar gagal, adegan itu otomatis memakai Pexels.
+
+Maskot orisinal ("Kilo") dideskripsikan di `config/brand.yaml` (`clay_style`). Buat gambar referensi maskot sekali dengan `python -m studio mascot`, periksa hasilnya di `assets/brand/mascot.png`, dan ulangi jika kurang pas. Referensi ini dipakai model gambar Gemini agar maskot konsisten.
+
 ### Kolaborasi multi-AI
 
 Tiap tugas (`idea`, `script`, `review`) memilih provider dan model di `config.llm.tasks`, dengan daftar `fallback` yang dicoba berurutan jika provider gagal. Rate limit (429/overloaded) ditunggu dulu 5 dan 10 detik sebelum pindah ke fallback.
@@ -126,6 +138,6 @@ uv run pytest -m "not ffmpeg"   # lewati test render
 
 ## 4. Roadmap
 
-M1 video lokal ✓ · M2 review kualitas & template ✓ · M3 multi-AI router ✓ · M4 gaya clay · M5 scheduler, antrian, Telegram · M6 dashboard kantor virtual · M7 upload YouTube/Instagram. Detail di [PLAN.md](PLAN.md).
+M1 video lokal ✓ · M2 review kualitas & template ✓ · M3 multi-AI router ✓ · M4 gaya clay ✓ · M5 scheduler, antrian, Telegram · M6 dashboard kantor virtual · M7 upload YouTube/Instagram. Detail di [PLAN.md](PLAN.md).
 
 Atribusi aset: [ATTRIBUTION.md](ATTRIBUTION.md).

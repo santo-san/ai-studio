@@ -108,6 +108,13 @@ class DB:
                             (utcnow().date().isoformat(),)).fetchone()
         return float(row[0])
 
+    def spent_this_month(self, provider: str) -> float:
+        first = utcnow().date().replace(day=1).isoformat()
+        with self.conn() as c:
+            row = c.execute("SELECT COALESCE(SUM(usd),0) FROM costs WHERE day>=? AND provider=?",
+                            (first, provider)).fetchone()
+        return float(row[0])
+
     def job_cost(self, job_id: str) -> float:
         with self.conn() as c:
             row = c.execute("SELECT COALESCE(SUM(usd),0) FROM costs WHERE job_id=?", (job_id,)).fetchone()
