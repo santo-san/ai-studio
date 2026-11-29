@@ -27,6 +27,7 @@ class Scene(BaseModel):
     visual_query: str = Field(description="Kata kunci bahasa Inggris untuk stok video")
     visual_description: str
     est_seconds: float
+    list_number: int = Field(0, description="Nomor poin untuk format listicle (1, 2, 3...), 0 jika bukan poin")
 
 
 class PlatformMeta(BaseModel):
@@ -50,6 +51,45 @@ class Script(BaseModel):
 
     def word_count(self) -> int:
         return sum(len(s.narration.split()) for s in self.scenes)
+
+
+class ReviewScores(BaseModel):
+    fact_accuracy: float = Field(description="0-10: fakta benar dan tidak menyesatkan")
+    clarity: float = Field(description="0-10: mudah dipahami sekali dengar")
+    policy_safety: float = Field(description="0-10: aman untuk kebijakan YouTube/Instagram dan semua umur")
+    hook_strength: float = Field(description="0-10: 3 detik pertama membuat berhenti scroll")
+    readability: float = Field(description="0-10: teks layar singkat dan terbaca di HP")
+    brand_consistency: float = Field(description="0-10: gaya bahasa dan format sesuai channel")
+
+    def values(self) -> list[float]:
+        return [self.fact_accuracy, self.clarity, self.policy_safety, self.hook_strength,
+                self.readability, self.brand_consistency]
+
+    def average(self) -> float:
+        return sum(self.values()) / 6
+
+
+class ReviewVerdict(BaseModel):
+    scores: ReviewScores
+    issues: list[str] = Field(description="Masalah konkret, sebut adegan yang bermasalah")
+    suggestions: list[str] = Field(description="Saran perbaikan yang bisa langsung dipakai penulis")
+    best_hook_index: int = Field(description="Indeks (mulai 0) hook_variants terkuat")
+    fact_check_notes: str
+
+
+class ReviewRound(BaseModel):
+    round: int
+    verdict: ReviewVerdict
+    average: float
+    passed: bool
+
+
+class ReviewReport(BaseModel):
+    passed: bool
+    rounds: list[ReviewRound]
+    reviewer: str
+    threshold_avg: float
+    threshold_min: float
 
 
 # ---------- dihasilkan pipeline ----------

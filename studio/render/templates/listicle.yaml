@@ -1,0 +1,7 @@
+# 3-5 poin bernomor: angka besar tiap poin
+description: "Daftar bernomor, angka besar di layar"
+shot_seconds: 3.0
+label: "TOP"
+list_badges: true
+grade: {saturation: 1.12, contrast: 1.05}
+sfx_pops: true

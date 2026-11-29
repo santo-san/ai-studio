@@ -9,6 +9,7 @@ from ..context import Context
 from ..jobs import Job
 from ..models import SceneTiming, Script, VoiceResult, WordTiming
 from ..providers import factory
+from ..providers.tts import align
 from ..providers.tts.base import estimate_word_timings, wav_duration
 
 NAME = "voice"
@@ -53,8 +54,14 @@ def synthesize(ctx: Context, job: Job, script: Script, rate: str) -> VoiceResult
         wav = job.path(f"audio/parts/scene_{i:02d}.wav")
         words = tts.synthesize(scene.narration, wav, voice=s.tts.voice, rate=rate)
         if not words:
-            words = estimate_word_timings(scene.narration, wav_duration(wav))
-            source = "estimated"
+            dur = wav_duration(wav)
+            if s.tts.whisper and align.whisper_available():
+                recognized = align.transcribe_words(wav, s.channel.language, s.tts.whisper_model)
+                words = align.align_words(scene.narration, recognized, dur)
+                source = "whisper"
+            else:
+                words = estimate_word_timings(scene.narration, dur)
+                source = "estimated"
         parts.append(wav)
         per_scene_words.append(words)
 

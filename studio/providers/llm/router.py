@@ -1,13 +1,13 @@
-"""Memilih provider LLM per tugas dan mencatat biaya.
+"""Memilih provider LLM per tugas, fallback otomatis, dan mencatat biaya.
 
-Milestone 1: satu provider per tugas. Milestone 3 menambah rantai fallback, Gemini,
-OpenAI-compatible, dan adapter CLI agent.
+Tiap tugas di config punya provider utama + daftar `fallback`. Jika provider gagal (key belum
+diisi, rate limit, error jaringan, output tidak valid), provider berikutnya dicoba.
 """
 
 from __future__ import annotations
 
-from ...context import Context
-from .base import LLMProvider, LLMResult, M
+from ...context import BudgetExceeded, Context
+from .base import LLMError, LLMProvider, LLMResult, M
 
 _registry: dict[str, LLMProvider] = {}
 
@@ -26,6 +26,9 @@ def _provider(name: str) -> LLMProvider:
         if name == "anthropic":
             from .anthropic_provider import AnthropicProvider
             _registry[name] = AnthropicProvider()
+        elif name == "gemini":
+            from .gemini_provider import GeminiProvider
+            _registry[name] = GeminiProvider()
         elif name == "fake":
             from .fake import FakeProvider
             _registry[name] = FakeProvider()
@@ -35,11 +38,23 @@ def _provider(name: str) -> LLMProvider:
 
 
 def generate(ctx: Context, task: str, *, system: str, prompt: str, schema: type[M]) -> LLMResult[M]:
-    ctx.check_budget()
-    cfg = ctx.settings.llm.task(task)
-    provider = _provider(cfg.provider)
-    model = cfg.model if cfg.provider != "fake" else "fake"
-    result = provider.generate_json(system=system, prompt=prompt, schema=schema, model=model, effort=cfg.effort)
-    ctx.record_cost(provider=result.provider, model=cfg.model if cfg.provider != "fake" else "fake",
-                    input_tokens=result.input_tokens, output_tokens=result.output_tokens)
-    return result
+    errors: list[str] = []
+    for target in ctx.settings.llm.task(task).chain():
+        ctx.check_budget()
+        model = target.model if target.provider != "fake" else "fake"
+        try:
+            provider = _provider(target.provider)
+            result = provider.generate_json(system=system, prompt=prompt, schema=schema,
+                                            model=model, effort=target.effort)
+        except BudgetExceeded:
+            raise
+        except Exception as e:  # coba provider berikutnya
+            errors.append(f"{target.provider}/{target.model}: {type(e).__name__}: {e}")
+            ctx.log.warning("llm_failed", task=task, provider=target.provider, model=target.model,
+                            error=f"{type(e).__name__}: {e}")
+            continue
+        ctx.record_cost(provider=result.provider, model=model,
+                        input_tokens=result.input_tokens, output_tokens=result.output_tokens)
+        ctx.emit("llm_call", task=task, provider=result.provider, model=result.model)
+        return result
+    raise LLMError(f"Semua provider gagal untuk tugas '{task}': " + " | ".join(errors))

@@ -13,7 +13,8 @@ OUTPUT = "qc.json"
 
 
 def evaluate(settings: Settings, probe: dict, volume: dict[str, float], voice: VoiceResult,
-             cover_exists: bool, platform_limit: float = 60.0) -> QCReport:
+             cover_exists: bool, platform_limit: float = 60.0, loudness: float | None = None,
+             black: list[tuple[float, float]] | None = None) -> QCReport:
     v = settings.video
     streams = probe.get("streams", [])
     vs = next((x for x in streams if x.get("codec_type") == "video"), {})
@@ -41,6 +42,12 @@ def evaluate(settings: Settings, probe: dict, volume: dict[str, float], voice: V
         f"{len(words)} kata, kata terakhir {words[-1].end if words else 0:.2f} dtk, narasi {voice.duration:.2f} dtk, "
         f"sumber timing: {voice.timing_source}")
     add("cover", cover_exists, "render/cover.jpg")
+    if loudness is not None:
+        target = settings.render.loudness_lufs
+        add("loudness", abs(loudness - target) <= 2.0, f"{loudness:.1f} LUFS (target {target})")
+    if black is not None:
+        add("tanpa_frame_hitam", not black,
+            "tidak ada" if not black else ", ".join(f"{a:.1f}-{b:.1f} dtk" for a, b in black))
     return QCReport(passed=all(c.passed for c in checks), checks=checks, duration=dur)
 
 
@@ -48,10 +55,14 @@ def run(ctx: Context, job: Job) -> QCReport:
     ffmpeg.require()
     final = job.root / "render/final.mp4"
     probe = ffmpeg.probe(final)
-    vol = ffmpeg.parse_volumedetect(
-        ffmpeg.run_capture_stderr(["-i", str(final), "-vn", "-af", "volumedetect", "-f", "null", "-"]))
+    log = ffmpeg.run_capture_stderr([
+        "-i", str(final), "-filter_complex",
+        "[0:v]blackdetect=d=1.0:pix_th=0.05[v];[0:a]ebur128=framelog=quiet,volumedetect[a]",
+        "-map", "[v]", "-map", "[a]", "-f", "null", "-"])
+    vol = ffmpeg.parse_volumedetect(log)
     voice = job.read_model("audio/voice.json", VoiceResult)
-    report = evaluate(ctx.settings, probe, vol, voice, (job.root / "render/cover.jpg").exists())
+    report = evaluate(ctx.settings, probe, vol, voice, (job.root / "render/cover.jpg").exists(),
+                      loudness=ffmpeg.parse_ebur128(log), black=ffmpeg.parse_blackdetect(log))
     # qc.json hanya ditulis jika lulus, supaya run berikutnya mengulang QC setelah perbaikan
     job.write_model(OUTPUT if report.passed else "qc_failed.json", report)
     failed = [c.name for c in report.checks if not c.passed]

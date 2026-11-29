@@ -104,6 +104,12 @@ def _header(brand: Brand, L: Layout) -> str:
         f"Style: Brand,{body},{L.px(brand.watermark.font_size)},{ass_color(c.text, 1 - brand.watermark.opacity)},"
         f"{ass_color(c.text)},{ass_color(c.outline, 0.5)},{ass_color(c.outline, 1)},-1,0,0,0,100,100,0,0,1,"
         f"{L.px(3)},0,7,{L.left},{L.right},0,1",
+        f"Style: Badge,{head},{L.px(40)},{ass_color(c.outline)},{ass_color(c.text)},"
+        f"{ass_color(c.accent)},{ass_color(c.outline, 0.4)},-1,0,0,0,100,100,1,0,3,"
+        f"{L.px(10)},0,7,{L.left},{L.right},0,1",
+        f"Style: Number,{head},{L.px(170)},{ass_color(c.accent)},{ass_color(c.text)},"
+        f"{ass_color(c.outline)},{ass_color(c.outline, 0.3)},-1,0,0,0,100,100,0,0,1,"
+        f"{L.px(12)},{L.px(6)},5,{L.left},{L.right},0,1",
         f"Style: Cover,{head},{L.px(brand.cover.font_size)},{ass_color(c.text)},{ass_color(c.accent)},"
         f"{ass_color(c.outline)},{ass_color(c.outline, 0.3)},-1,0,0,0,100,100,0,0,1,"
         f"{L.px(12)},{L.px(6)},5,{L.left},{L.right},0,1",
@@ -161,10 +167,27 @@ def subtitle_events(voice: VoiceResult, script: Script, brand: Brand) -> list[st
     return events
 
 
+def template_events(voice: VoiceResult, script: Script, L: Layout, total: float,
+                    label: str = "", list_badges: bool = False) -> list[str]:
+    ev = []
+    if label:
+        ev.append(_dialogue(0, 0, total, "Badge",
+                            f"{{\\an7\\pos({L.left},{L.top + L.px(64)})}}{ass_escape(label)}"))
+    if list_badges:
+        y = int(L.H * 0.20)
+        for sc, timing in zip(script.scenes, voice.scenes):
+            if sc.list_number > 0:
+                ev.append(_dialogue(3, timing.start, timing.end, "Number",
+                                    f"{{\\an5\\pos({L.cx},{y})\\fscx70\\fscy70\\t(0,150,\\fscx100\\fscy100)}}"
+                                    f"#{sc.list_number}"))
+    return ev
+
+
 def build_video_ass(voice: VoiceResult, script: Script, brand: Brand, W: int, H: int,
-                    total: float, with_text_watermark: bool = True) -> str:
+                    total: float, with_text_watermark: bool = True, label: str = "",
+                    list_badges: bool = False) -> str:
     L = Layout.of(brand, W, H)
-    ev: list[str] = []
+    ev: list[str] = template_events(voice, script, L, total, label, list_badges)
     if with_text_watermark and brand.watermark.text:
         ev.append(_dialogue(0, 0, total, "Brand",
                             f"{{\\an7\\pos({L.left},{L.top + L.px(10)})}}{ass_escape(brand.watermark.text)}"))
