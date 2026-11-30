@@ -64,3 +64,35 @@ def test_align_words_uses_script_spelling_and_interpolates():
     assert [w.text for w in out] == ["Gurita", "punya", "tiga", "jantung."]
     assert out[0].start == 0.0 and out[3].start == 1.4
     assert 0.8 <= out[2].start < 1.4  # kata 'tiga' tidak dikenali -> diinterpolasi
+
+
+def test_motion_pack_per_template():
+    from studio.render.templates import Motion
+    assert templates.load("fakta_cepat").motion.captions == "pop"
+    assert templates.load("listicle").motion.captions == "box"
+    calm = templates.load("storytelling").motion
+    assert calm.punch_in == 0 and not calm.whip
+    assert Motion().captions == "karaoke" and not Motion().progress_bar  # default = perilaku lama
+
+
+def test_motion_caption_styles(settings):
+    from studio.render.templates import Motion
+    v = _voice()
+    pop = build_video_ass(v, SAMPLE_SCRIPT, settings.brand, 1080, 1920, 30, motion=Motion(captions="pop"))
+    assert "\\alpha&HFF&" in pop and "\\frz-4" in pop and ",SubBox," not in pop.split("[Events]")[1]
+    first_line = next(line for line in pop.splitlines() if line.startswith("Dialogue: 1,") and ",Sub," in line)
+    assert first_line.split(",,")[-1].split("{")[0] == ""  # kata pertama langsung bertag, sisanya disembunyikan
+    box = build_video_ass(v, SAMPLE_SCRIPT, settings.brand, 1080, 1920, 30, motion=Motion(captions="box"))
+    events = box.split("[Events]")[1]
+    assert events.count(",SubBox,") == events.count(",Sub,") > 0
+    assert "\\3a&H00&" in events
+    karaoke = build_video_ass(v, SAMPLE_SCRIPT, settings.brand, 1080, 1920, 30)
+    assert "\\alpha&HFF&" not in karaoke and ",Bar," not in karaoke.split("[Events]")[1]
+
+
+def test_progress_bar(settings):
+    from studio.render.templates import Motion
+    ass = build_video_ass(_voice(), SAMPLE_SCRIPT, settings.brand, 1080, 1920, 12.5,
+                          motion=Motion(progress_bar=True))
+    bar = next(line for line in ass.splitlines() if ",Bar," in line and line.startswith("Dialogue"))
+    assert "\\clip(0,0,0,10)" in bar and "\\t(0,12500,\\clip(0,0,1080,10))" in bar and "\\p1" in bar

@@ -5,3 +5,8 @@ label: "TOP"
 list_badges: true
 grade: {saturation: 1.12, contrast: 1.05}
 sfx_pops: true
+motion:
+  captions: box
+  punch_in: 0.08
+  whip: true
+  progress_bar: true

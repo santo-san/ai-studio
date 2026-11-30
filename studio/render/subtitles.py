@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from ..config import Brand
 from ..models import Script, VoiceResult, WordTiming
+from .templates import Motion
 
 _PUNCT_END = (".", "!", "?")
 _PUNCT_SOFT = (",", ";", ":")
@@ -95,6 +96,12 @@ def _header(brand: Brand, L: Layout) -> str:
         f"Style: Sub,{body},{L.px(st.font_size)},{ass_color(c.text)},{ass_color(c.accent)},"
         f"{ass_color(c.outline)},{ass_color(c.outline, 0.45)},-1,0,0,0,100,100,0,0,1,"
         f"{L.px(st.outline)},{L.px(st.shadow)},2,{L.left},{L.right},{sub_margin_v},1",
+        # SubBox: lapisan di bawah Sub, teks transparan; hanya kotak kata aktif yang terlihat
+        f"Style: SubBox,{body},{L.px(st.font_size)},{ass_color(c.text, 1)},{ass_color(c.accent)},"
+        f"{ass_color(c.accent, 1)},{ass_color(c.outline, 1)},-1,0,0,0,100,100,0,0,3,"
+        f"{L.px(st.outline + 3)},0,2,{L.left},{L.right},{sub_margin_v + L.px(8)},1",
+        f"Style: Bar,{body},10,{ass_color(c.accent)},{ass_color(c.accent)},"
+        f"{ass_color(c.outline)},{ass_color(c.outline, 1)},0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1",
         f"Style: Hook,{head},{L.px(brand.hook.font_size)},{ass_color(c.text)},{ass_color(c.accent)},"
         f"{ass_color(c.primary)},{ass_color(c.outline, 0.3)},-1,0,0,0,100,100,0,0,3,"
         f"{L.px(18)},0,5,{L.left},{L.right},0,1",
@@ -138,33 +145,78 @@ def keyword_set(script: Script) -> dict[int, set[str]]:
     return out
 
 
-def subtitle_events(voice: VoiceResult, script: Script, brand: Brand) -> list[str]:
+def _chunk_windows(voice: VoiceResult, brand: Brand):
+    """(chunk, [(kata_aktif, start, end), ...]) untuk tiap baris subtitle."""
     st = brand.subtitle
-    accent = ass_color(brand.colors.accent)
-    kws = keyword_set(script)
-    events = []
     chunks = chunk_words(voice.words, st.max_words_per_line, st.max_chars_per_line)
     for ci, chunk in enumerate(chunks):
         next_start = chunks[ci + 1][0].start if ci + 1 < len(chunks) else voice.duration + 0.3
         chunk_end = min(chunk[-1].end + 0.35, next_start)
+        wins = []
         for wi, active in enumerate(chunk):
             start = active.start if wi else min(active.start, chunk[0].start)
             end = chunk[wi + 1].start if wi + 1 < len(chunk) else chunk_end
-            if end <= start:
-                continue
-            parts = []
-            for w in chunk:
-                t = ass_escape(w.text)
+            if end > start:
+                wins.append((active, start, end))
+        yield chunk, wins
+
+
+def subtitle_events(voice: VoiceResult, script: Script, brand: Brand, captions: str = "karaoke") -> list[str]:
+    """Subtitle per kata. Gaya: karaoke (kata aktif membesar), pop (kata muncul satu per satu
+    sambil memantul), box (kata aktif diberi kotak aksen di lapisan bawah)."""
+    st = brand.subtitle
+    accent = ass_color(brand.colors.accent)
+    dark = ass_color(brand.colors.outline)
+    kws = keyword_set(script)
+    s = st.active_scale
+    events = []
+    for chunk, wins in _chunk_windows(voice, brand):
+        for active, start, end in wins:
+            ai = chunk.index(active)
+            parts, box = [], []
+            for i, w in enumerate(chunk):
+                t = ass_escape(w.text.upper() if captions == "pop" else w.text)
                 is_kw = norm_word(w.text) in kws.get(w.scene, set())
-                if w is active:
-                    s = st.active_scale
-                    parts.append(f"{{\\c{accent}\\fscx{s - 12}\\fscy{s - 12}\\t(0,90,\\fscx{s}\\fscy{s})}}{t}{{\\r}}")
+                if captions == "pop":
+                    if i > ai:
+                        # kata yang belum diucapkan disembunyikan, tapi tetap memakan tempat
+                        # supaya baris tidak bergeser saat kata baru muncul
+                        parts.append(f"{{\\alpha&HFF&}}{t}{{\\r}}")
+                    elif i == ai:
+                        parts.append(f"{{\\c{accent}\\fscx{s + 25}\\fscy{s + 25}\\frz-4"
+                                     f"\\t(0,110,\\fscx{s}\\fscy{s}\\frz0)}}{t}{{\\r}}")
+                    elif is_kw:
+                        parts.append(f"{{\\c{accent}}}{t}{{\\r}}")
+                    else:
+                        parts.append(t)
+                    continue
+                if i == ai and captions == "box":
+                    # tanpa skala: kotak BorderStyle 3 libass tidak ikut melebar saat \\fscx
+                    parts.append(f"{{\\c{dark}\\3c{dark}\\bord0}}{t}{{\\r}}")
+                    box.append(f"{{\\3a&H00&}}{t}{{\\r}}")
+                    continue
+                if captions == "box":
+                    box.append(t)
+                if i == ai:
+                    parts.append(f"{{\\c{accent}\\fscx{s - 12}\\fscy{s - 12}"
+                                 f"\\t(0,90,\\fscx{s}\\fscy{s})}}{t}{{\\r}}")
                 elif is_kw:
                     parts.append(f"{{\\c{accent}}}{t}{{\\r}}")
                 else:
                     parts.append(t)
             events.append(_dialogue(1, start, end, "Sub", " ".join(parts)))
+            if box:
+                events.append(_dialogue(0, start, end, "SubBox", " ".join(box)))
     return events
+
+
+def progress_bar_event(L: Layout, total: float) -> str:
+    """Bar tipis di tepi atas yang terisi linear sampai akhir video (\\clip dianimasikan)."""
+    h = L.px(10)
+    ms = int(total * 1000)
+    return _dialogue(4, 0, total, "Bar",
+                     f"{{\\an7\\pos(0,0)\\clip(0,0,0,{h})\\t(0,{ms},\\clip(0,0,{L.W},{h}))\\p1}}"
+                     f"m 0 0 l {L.W} 0 {L.W} {h} 0 {h}{{\\p0}}")
 
 
 def template_events(voice: VoiceResult, script: Script, L: Layout, total: float,
@@ -185,9 +237,12 @@ def template_events(voice: VoiceResult, script: Script, L: Layout, total: float,
 
 def build_video_ass(voice: VoiceResult, script: Script, brand: Brand, W: int, H: int,
                     total: float, with_text_watermark: bool = True, label: str = "",
-                    list_badges: bool = False) -> str:
+                    list_badges: bool = False, motion: Motion | None = None) -> str:
+    motion = motion or Motion()
     L = Layout.of(brand, W, H)
     ev: list[str] = template_events(voice, script, L, total, label, list_badges)
+    if motion.progress_bar:
+        ev.append(progress_bar_event(L, total))
     if with_text_watermark and brand.watermark.text:
         ev.append(_dialogue(0, 0, total, "Brand",
                             f"{{\\an7\\pos({L.left},{L.top + L.px(10)})}}{ass_escape(brand.watermark.text)}"))
@@ -200,7 +255,7 @@ def build_video_ass(voice: VoiceResult, script: Script, brand: Brand, W: int, H:
     ev.append(_dialogue(2, cta_start, total, "CTA",
                         f"{{\\an5\\pos({L.cx},{hook_y})\\fad(200,0)\\fscx85\\fscy85\\t(0,180,\\fscx100\\fscy100)}}"
                         f"{ass_escape(brand.outro.cta_text)}"))
-    ev.extend(subtitle_events(voice, script, brand))
+    ev.extend(subtitle_events(voice, script, brand, motion.captions))
     return _header(brand, L) + "\n" + "\n".join(ev) + "\n"
 
 

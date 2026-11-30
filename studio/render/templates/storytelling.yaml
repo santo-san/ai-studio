@@ -5,3 +5,8 @@ label: "KISAH"
 list_badges: false
 grade: {saturation: 1.0, contrast: 1.08}
 sfx_pops: false
+motion:              # tenang: tanpa punch/whip
+  captions: karaoke
+  punch_in: 0.0
+  whip: false
+  progress_bar: true
