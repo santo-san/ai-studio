@@ -24,7 +24,8 @@ def run(ctx: Context, job: Job) -> str:
     total = round(voice.duration + s.video.outro_seconds, 3)
     tpl = templates.load(script.format)
     ass = build_video_ass(voice, script, s.brand, s.video.width, s.video.height, total,
-                          with_text_watermark=not has_logo(ctx), label=tpl.label, list_badges=tpl.list_badges)
+                          with_text_watermark=not has_logo(ctx), label=tpl.label, list_badges=tpl.list_badges,
+                          motion=tpl.motion)
     job.path(OUTPUT).write_text(ass, encoding="utf-8")
     ctx.emit("artifact", kind="subtitle", preview=f"{len(voice.words)} kata")
     return OUTPUT

@@ -5,3 +5,8 @@ label: "FAKTA"          # badge kecil di pojok kiri atas di bawah watermark
 list_badges: false
 grade: {saturation: 1.15, contrast: 1.07}
 sfx_pops: true
+motion:
+  captions: pop
+  punch_in: 0.10
+  whip: true
+  progress_bar: true

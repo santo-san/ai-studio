@@ -28,13 +28,17 @@ def pick_music(music_dir: Path, seed: str) -> Path | None:
     return files[int(hashlib.sha1(seed.encode()).hexdigest(), 16) % len(files)]
 
 
-def render_shot(ctx: Context, job: Job, shot: Shot, grade: Grade | None = None) -> Path:
+def render_shot(ctx: Context, job: Job, shot: Shot, grade: Grade | None = None,
+                motion: templates.Motion | None = None, whip_in: bool = False,
+                whip_out: bool = False) -> Path:
     s = ctx.settings
+    motion = motion or templates.Motion()
     out = job.path(f"render/shots/shot_{shot.index:03d}.mp4")
     vf = shot_filter(W=s.video.width, H=s.video.height, fps=s.video.fps, index=shot.index,
                      duration=shot.duration, stop_motion=s.visual.stop_motion,
                      stop_motion_fps=s.visual.stop_motion_fps, jitter_px=s.visual.jitter_px,
-                     grade=grade or s.brand.grade, kind=shot.kind)
+                     grade=grade or s.brand.grade, kind=shot.kind, punch_in=motion.punch_in,
+                     whip_in=motion.whip and whip_in, whip_out=motion.whip and whip_out)
     n_frames = round(shot.duration * s.video.fps)
     if shot.kind == "image":
         inp = ["-loop", "1", "-framerate", str(s.video.fps), "-i", shot.path]
@@ -130,16 +134,21 @@ def run(ctx: Context, job: Job) -> str:
     total = plan.total_duration
 
     done = 0
+    shots = plan.shots
 
-    def _one(shot: Shot) -> Path:
+    def _one(i: int) -> Path:
         nonlocal done
-        p = render_shot(ctx, job, shot, grade)
+        shot = shots[i]
+        # whip hanya di pergantian adegan (selaras SFX whoosh), bukan di setiap potongan
+        w_in = i > 0 and shots[i - 1].scene != shot.scene
+        w_out = i + 1 < len(shots) and shots[i + 1].scene != shot.scene
+        p = render_shot(ctx, job, shot, grade, tpl.motion, whip_in=w_in, whip_out=w_out)
         done += 1
         ctx.progress(70 * done / len(plan.shots), f"Render shot {done}/{len(plan.shots)}")
         return p
 
     with ThreadPoolExecutor(max_workers=max(1, s.render.workers)) as pool:
-        shot_files = list(pool.map(_one, plan.shots))
+        shot_files = list(pool.map(_one, range(len(shots))))
 
     lst = job.path("render/shots.txt")
     # concat demuxer membaca path relatif terhadap lokasi file list (render/)
@@ -161,7 +170,8 @@ def run(ctx: Context, job: Job) -> str:
 
     ctx.progress(92, "Membuat cover")
     render_cover(ctx, job, script, total)
-    job.write_json("render/render.json", {"template": tpl.name, "sfx": bool(sfx_track),
+    job.write_json("render/render.json", {"template": tpl.name,
+                                          "motion": tpl.motion.model_dump(), "sfx": bool(sfx_track),
                                           "music": str(music) if music else None,
                                           "logo": str(logo) if logo else None, "total": total})
     ctx.emit("artifact", kind="video", preview=OUTPUT)
